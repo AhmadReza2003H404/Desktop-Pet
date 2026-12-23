@@ -28,6 +28,9 @@ class Dragon(CartoonPet):
     def draw_shape(self, p: QPainter, v: PetView) -> QPointF:
         coat, belly, membrane = map(QColor, self.coats[self.variant])
         midnight = self.variant == "midnight"
+        if v.state == State.SLEEP:
+            return self._draw_sleep(p, v, coat, belly, membrane, midnight)
+
         flapping = v.special == "flight" or v.state == State.FALLING
         wing_tip = -60 + (math.sin(v.state_time * 24) * 23 if flapping else math.sin(v.t * 3) * 4)
         step = math.sin(v.walk_phase) * 5 if v.state == State.WALK or v.special == "walk" else 0
@@ -65,6 +68,51 @@ class Dragon(CartoonPet):
             head += QPointF(7, 17 + math.sin(v.t * 12) * 3)
         p.save()
         p.translate(head)
+        self._draw_head(p, v, coat, belly, midnight)
+        p.restore()
+        return head + QPointF(10, -28)
+
+    def _draw_sleep(self, p: QPainter, v: PetView, coat: QColor, belly: QColor,
+                    membrane: QColor, midnight: bool) -> QPointF:
+        # Curl the tail along the ground and lower the head behind the near wing.
+        tail = QPainterPath(QPointF(-24, -30))
+        tail.cubicTo(-46, -39, -57, -25, -51, -14)
+        tail.cubicTo(-46, -1, -16, 1, 2, -4)
+        tail.quadTo(13, -7, 16, -14)
+        tail.quadTo(7, -10, -3, -11)
+        tail.cubicTo(-29, -11, -43, -13, -38, -24)
+        tail.quadTo(-33, -29, -24, -30)
+        rig.fill_part(p, tail, coat.darker(110))
+        if midnight:
+            rig.fill_part(p, polygon((3, -5), (17, -15), (9, -17), (0, -11)), membrane)
+
+        ellipse(p, -13, -20, 33 * v.condition_scale(0.35, 0.21),
+                20 * v.condition_scale(0.25, 0.15), coat)
+        ellipse(p, 26, -6, 12, 4.5, coat.darker(112))
+
+        p.save()
+        p.translate(18, -25)
+        p.rotate(16)
+        p.scale(0.79, 0.79)
+        self._draw_head(p, v, coat, belly, midnight)
+        p.restore()
+
+        wing = QPainterPath(QPointF(-36, -22))
+        wing.cubicTo(-30, -52, -1, -59, 26, -44)
+        wing.quadTo(38, -38, 45, -32)
+        wing.quadTo(31, -33, 25, -24)
+        wing.quadTo(14, -30, 7, -20)
+        wing.quadTo(-6, -28, -16, -18)
+        wing.quadTo(-26, -27, -36, -22)
+        rig.fill_part(p, wing, membrane)
+        p.setPen(rig.outline_pen(1.7, membrane.darker(150)))
+        for tip in (QPointF(25, -24), QPointF(7, -20)):
+            vein = QPainterPath(QPointF(-23, -35))
+            vein.quadTo(QPointF(tip.x() - 13, -42), tip)
+            p.drawPath(vein)
+        return QPointF(17, -54)
+
+    def _draw_head(self, p: QPainter, v: PetView, coat: QColor, belly: QColor, midnight: bool):
         horns = ((-14, -28), (11, -34)) if midnight else ((-13, -33), (9, -31))
         for x, height in horns:
             horn = QPainterPath(QPointF(x - 6, -13))
@@ -90,5 +138,3 @@ class Dragon(CartoonPet):
         else:
             rig.w_mouth(p, QPointF(16, 15), 8)
         draw_hat(p, self.hat, QPointF(), 24, eyes, v.t)
-        p.restore()
-        return head + QPointF(10, -28)
