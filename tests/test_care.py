@@ -18,6 +18,7 @@ from core.needs import AWAY_FLOOR, DIGESTION_TIME, Needs
 from core.pet import PetView, State
 from core.physics import Body
 from core.registry import discover
+from core.specials import PlayTussle
 from ui.app import PetApp
 from ui.menu import SIZES, fill_menu
 from ui.tray import Tray
@@ -301,6 +302,57 @@ class QtCareTests(unittest.TestCase):
                 self.assertEqual(counts, [counts[0]] * len(counts))
             finally:
                 tray.menu.close()
+                self.close_pet_app(app)
+
+    def test_play_tussles_make_brief_contact_and_end_on_the_ground(self):
+        state = {"settings": {"sounds": False}, "pets": [{"species": "cat", "x": 120},
+                                                         {"species": "dragon", "x": 250}]}
+        with patch.object(save, "load", return_value=state), patch.object(save, "save"):
+            app = PetApp(self.registry)
+            try:
+                cat, dragon = app.windows
+                area = cat._area()
+                for move in PlayTussle.moves:
+                    for win, x in ((cat, 120), (dragon, 250)):
+                        win.body.x = x
+                        win.body.y = win.body.floor(area)
+                        win.brain.set_state(State.IDLE, 30)
+                        win.brain.pop_events()
+                    self.assertTrue(app._play_tussle(cat, dragon, move))
+                    cat_events, dragon_events = [], []
+                    for _ in range(60):
+                        cat.brain.update(0.02, cat.body, area, 0)
+                        dragon.brain.update(0.02, dragon.body, area, 0)
+                        cat_events.extend(cat.brain.pop_events())
+                        dragon_events.extend(dragon.brain.pop_events())
+                    self.assertEqual(cat_events, [f"play_{move}"])
+                    self.assertEqual(dragon_events, ["play_recoil"])
+                    self.assertGreater(dragon.body.x, 250)
+                    for win in (cat, dragon):
+                        self.assertFalse(win.brain.doing("play_tussle"))
+                        self.assertTrue(win.body.on_ground(area))
+            finally:
+                self.close_pet_app(app)
+
+    def test_nearby_pets_start_play_automatically_and_stop_when_hidden(self):
+        state = {"settings": {"sounds": False}, "pets": [{"species": "cat", "x": 120},
+                                                         {"species": "duck", "x": 220}]}
+        with patch.object(save, "load", return_value=state), patch.object(save, "save"):
+            app = PetApp(self.registry)
+            try:
+                for win in app.windows:
+                    win.body.y = win.body.floor(win._area())
+                    win.brain.set_state(State.IDLE, 30)
+                app.last_tussle = time.monotonic() - 20
+                with patch("ui.app.random.random", return_value=0):
+                    app._socialise()
+                cat, duck = app.windows
+                self.assertTrue(all(win.brain.doing("play_tussle") for win in app.windows))
+                app.set_pet_hidden(duck, True)
+                cat.brain.update(0.02, cat.body, cat._area(), 0)
+                self.assertFalse(cat.brain.doing("play_tussle"))
+                self.assertFalse(cat.brain.pop_events())
+            finally:
                 self.close_pet_app(app)
 
     def exercise_care(self):

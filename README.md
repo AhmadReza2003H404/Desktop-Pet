@@ -50,7 +50,8 @@ your computer. Works on **Linux** and **Windows**.
 
   ![Tricks](docs/tricks.png)
 - **Toys:** a bouncy ball they chase and kick, and a 🔴 laser pointer that drives them wild.
-- **Friends:** keep up to 10 pets. They greet each other and play chase.
+- **Friends:** keep up to 10 pets. Nearby pets greet each other and sometimes start
+  a brief play tussle with a pounce, a soft paw swipe, a pretend nip, or a scratch.
 - **Friendship levels:** caring earns love. Levelling up sets off confetti and unlocks hats.
   There are also seasonal hats (a pumpkin around Halloween and a Santa hat in December).
 

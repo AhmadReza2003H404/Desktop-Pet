@@ -260,42 +260,58 @@ class Cling(Special):
         return False
 
 
-class Chase(Special):
-    """Run after another pet (or anything that has an x)."""
-    name = "chase"
+class PlayTussle(Special):
+    """One brief play gesture, a little recoil, and a hop back apart."""
+    name = "play_tussle"
+    contact_at = 0.32
+    duration = 1.12
+    moves = ("pounce", "swat", "nibble", "scratch")
 
-    def __init__(self, brain, body, area, cursor_x, target: Callable[[], float] | None = None, **kwargs):
+    def __init__(self, brain, body, area, cursor_x, *, move: str, initiator: bool,
+                 direction: int, approach: float, active: Callable[[], bool]):
         super().__init__(brain, body, area, cursor_x)
-        self.target = target or (lambda: cursor_x)
-        self.duration = random.uniform(4, 6)
+        self.move = move
+        self.initiator = initiator
+        self.direction = direction
+        self.approach = approach
+        self.active = active
+        self.start_x = body.x
+        self.pose = "crouch" if initiator else "stand"
+        body.vx = body.vy = 0.0
+        brain.facing = direction if initiator else -direction
 
     def update(self, dt, body, area, cursor_x):
-        body.step(dt, area)
+        if not self.active():
+            if not body.on_ground(area):
+                self.brain.release()
+            return True
+
+        was_approaching = self.t < self.contact_at
         self.t += dt
-        lo, hi = self.edges(body, area)
-        x = max(lo, min(hi, self.target() - body.w / 2))
-        self.run_to(body, x, self.brain.pet.walk_speed * 2.6, dt)
-        return self.t > self.duration
+        if self.t < self.contact_at:
+            progress = self.t / self.contact_at
+            dx = self.approach * progress if self.initiator else 0
+            arc = (23 if self.move == "pounce" else 5) if self.initiator else 0
+        else:
+            if was_approaching:
+                event = f"play_{self.move}" if self.initiator else "play_recoil"
+                self.brain.events.append(event)
+                self.brain.squash = 0.12 if self.initiator else -0.17
+                self.pose = "stand"
+            progress = min(1.0, (self.t - self.contact_at) / (self.duration - self.contact_at))
+            if self.initiator:
+                dx = self.approach - max(18, self.approach * 0.65) * progress
+                if self.move == "scratch":
+                    dx += math.sin(progress * math.tau * 3) * 4 * (1 - progress)
+                arc = 4
+            else:
+                dx = 24 * progress
+                arc = 13 if self.move == "pounce" else 8
 
-
-class Flee(Special):
-    """Run away from a chaser, giggling."""
-    name = "flee"
-
-    def __init__(self, brain, body, area, cursor_x, chaser: Callable[[], float] | None = None, **kwargs):
-        super().__init__(brain, body, area, cursor_x)
-        self.chaser = chaser or (lambda: cursor_x)
-        self.duration = random.uniform(4, 6)
-
-    def update(self, dt, body, area, cursor_x):
-        body.step(dt, area)
-        self.t += dt
-        lo, hi = self.edges(body, area)
-        away = hi if self.chaser() < body.x + body.w / 2 else lo
-        if abs(away - body.x) < 5:  # cornered: dodge past
-            away = lo if away == hi else hi
-        self.run_to(body, away, self.brain.pet.walk_speed * 2.3, dt)
-        return self.t > self.duration
+        floor = body.floor(area)
+        body.x = body.clamp_x(area, self.start_x + dx * self.direction)
+        body.y = floor if progress == 1 else max(area.top(), floor - arc * math.sin(math.pi * progress))
+        return self.t >= self.duration
 
 
 class Fetch(Special):
@@ -581,7 +597,7 @@ class Dots(Special):
 
 
 SPECIALS: dict[str, type[Special]] = {
-    cls.name: cls for cls in (Zoomies, Pounce, TailChase, Roll, Pronk, Headbutt, BellySlide, Cling, Chase, Flee,
+    cls.name: cls for cls in (Zoomies, Pounce, TailChase, Roll, Pronk, Headbutt, BellySlide, Cling, PlayTussle,
                               Fetch, Laser, Dance, Phase, Haunt, Rocket, WingFlight, StarSpin, DinoStomp,
                               Beg, Sulk, Dots)
 }

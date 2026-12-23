@@ -29,6 +29,7 @@ THROW_SAMPLE_SECONDS = 0.08  # how much recent drag movement counts towards a th
 DRAG_THRESHOLD = 6           # px the mouse must move before a click becomes a drag
 STROKE_PER_HEART = 350       # px of rubbing the mouse over the pet per heart
 BIG_THROW = 1400             # px/s
+PLAY_MARKS = {"play_pounce": "✦", "play_swat": "✧", "play_nibble": "·", "play_scratch": "╱"}
 
 
 def _ordinal(n: int) -> str:
@@ -511,6 +512,12 @@ class PetWindow(QWidget):
             self.app.record("flights")
         elif event == "stomp":
             sounds.play("bonk", 0.55)
+        elif event in PLAY_MARKS:
+            self.needs.cheer(2)
+            self.effects.music(3 if event == "play_scratch" else 2, PLAY_MARKS[event])
+            sounds.play("munch" if event == "play_nibble" else "pop", 0.35)
+        elif event == "play_recoil":
+            self.needs.cheer(2)
 
     def _chatter(self, dt: float):
         self.chat_in -= dt

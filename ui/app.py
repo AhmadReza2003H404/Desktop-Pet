@@ -15,6 +15,7 @@ from core.behavior import Mode
 from core.needs import Needs
 from core.paths import LINUX
 from core.pet import Pet, State
+from core.specials import PlayTussle
 from ui import system
 from ui.arcade import DotDash
 from ui.ball import Ball
@@ -31,7 +32,9 @@ MAX_PETS = 10
 MAX_DROPPINGS = 24
 GREET_DISTANCE = 150  # px between two pets' centres
 GREET_COOLDOWN = 25.0
-CHASE_CHANCE = 0.02   # per second, when two pets are up for it
+TUSSLE_CHANCE = 0.13  # per second when two nearby pets are free
+TUSSLE_COOLDOWN = 10.0
+TUSSLE_DISTANCE = 145
 AWAY_AFTER = 5 * 60   # seconds without keyboard/mouse before the pets nap
 LASER_SECONDS = 45
 BREAK_LINES = [
@@ -61,6 +64,7 @@ class PetApp(QObject):
         self.ticks = 0
         self.max_pets = MAX_PETS
         self.last_greet = 0.0
+        self.last_tussle = 0.0
         self.tray = Tray(self) if QSystemTrayIcon.isSystemTrayAvailable() else None
 
         state = save.load() or {}
@@ -272,7 +276,7 @@ class PetApp(QObject):
     # --- pets together -------------------------------------------------------
 
     def _socialise(self):
-        """Once a second: nearby pets greet each other; now and then one chases another."""
+        """Once a second, look for nearby pets who can greet or play."""
         self.ticks += 1
         self._restack_overlays()
         self._maybe_remind()
@@ -288,18 +292,48 @@ class PetApp(QObject):
         if len(free) < 2:
             return
         now = time.monotonic()
+        if (self.laser is None and self.arcade is None and now - self.last_tussle >= TUSSLE_COOLDOWN
+                and random.random() < TUSSLE_CHANCE):
+            pairs = [(a, b) for a, b in combinations(free, 2)
+                     if abs(self._centre(a) - self._centre(b)) <= TUSSLE_DISTANCE]
+            random.shuffle(pairs)
+            for a, b in pairs:
+                if random.random() < 0.5:
+                    a, b = b, a
+                if self._play_tussle(a, b, random.choice(PlayTussle.moves)):
+                    return
         if now - self.last_greet > GREET_COOLDOWN:
             for a, b in combinations(free, 2):
                 if abs(self._centre(a) - self._centre(b)) < GREET_DISTANCE and random.random() < 0.3:
                     self._greet(a, b)
                     self.last_greet = now
                     return
-        if random.random() < CHASE_CHANCE:
-            a, b = random.sample(free, 2)
-            area = a._area()
-            if a.brain.start_special("chase", a.body, area, target=lambda: self._centre(b)):
-                b.brain.start_special("flee", b.body, b._area(), chaser=lambda: self._centre(a))
-                a.say("friend")
+
+    def _play_tussle(self, a: PetWindow, b: PetWindow, move: str) -> bool:
+        area = a._area()
+        if (area != b._area() or not (a.body.on_ground(area) and b.body.on_ground(area))
+                or a.needs.tired or b.needs.tired):
+            return False
+        gap = self._centre(b) - self._centre(a)
+        direction = 1 if gap >= 0 else -1
+        approach = max(0.0, abs(gap) - (a.body.w + b.body.w) * 0.27)
+        first = second = None
+
+        def active():
+            return (a.isVisible() and b.isVisible() and a.food is None and b.food is None
+                    and a.brain.special is first and b.brain.special is second)
+
+        if not a.brain.start_special("play_tussle", a.body, area, move=move, initiator=True,
+                                     direction=direction, approach=approach, active=active):
+            return False
+        first = a.brain.special
+        if not b.brain.start_special("play_tussle", b.body, area, move=move, initiator=False,
+                                     direction=direction, approach=0, active=active):
+            a.brain.set_state(State.IDLE, 2.0)
+            return False
+        second = b.brain.special
+        self.last_tussle = time.monotonic()
+        return True
 
     def _maybe_remind(self):
         if not self.breaks_on or time.monotonic() < self.next_break:
