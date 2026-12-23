@@ -1,99 +1,36 @@
 # 🐾 Desktop Pets
 
-Funny little cartoon pets that live on top of your desktop. They walk around, nap,
-do tricks, chase your mouse, beg for food, and get excited when you come back to
-your computer. Works on **Linux** and **Windows**.
+Adopt little animated pets that live on your desktop on **Linux** and **Windows**.
+They wander, follow your mouse, sleep, do tricks, and sometimes pounce on each
+other for fun. Keep up to **10 pets** at once and choose from **19 pet types** and
+**77 looks**.
 
-![Desktop Pets gallery](docs/gallery.png)
+![A selection of Desktop Pets](docs/gallery.png)
 
-## Features
+[Install](#install) · [Controls](#controls) · [Care and behaviour](#care-and-behaviour) · [Pet catalogue](#pet-catalogue) · [Saved data](#saved-data) · [Development](#development)
 
-- **19 kinds of pet, 77 looks:** cats, kittens, dogs, puppies, pandas, polar bears, koalas,
-  goats, dragons, sea stars, parrots, ducks, owls, T. rex, triceratops, stegosaurus and pixel pets.
-  Dragons and birds can fly, sea stars can spin, and the dinosaurs can do a stomp routine.
-  Choose the **Midnight** look for a black dragon.
-- **👾 Retro pixel pets:** three 8-bit arcade-style friends, each with its own tricks.
-  - **Pixel Ghost:** floats instead of walking. It turns see-through and glides across the
-    screen, drifts up to haunt it, and sneaks up on the other pets to shout *BOO!*
-  - **Pixel Slime:** a wobbly jelly blob that hops around and squishes when it lands.
-  - **Pixel Robot:** a little bot with a screen for a face and rocket boots for blasting off.
+## Install
 
-  ![Pixel pets](docs/pixel-pets.png)
-- **👾 Dot Dash arcade game:** a trail of glowing dots appears along the bottom of your
-  screen and every pet races to gobble them. Power dots give a burst of speed, and bonus
-  stars drop in now and then. When the 60-second clock runs out, the top scorer wins.
-- **🌦 Weather:** snow, rain, autumn leaves, cherry blossoms or fireflies drift over your
-  desktop. *Auto* picks the weather from the season. Clicks pass straight through.
-- **🏆 Achievements:** 22 goals to unlock, including "First flight" and "Clean sweep".
-  Find them in the right-click menu.
-- **😢 Moods you can see:** a hungry pet sits up and begs with big pleading eyes. Its tummy
-  rumbles and a thought bubble shows the food it's dreaming of. An unhappy pet turns its back,
-  slumps and sighs under its own little rain cloud. Petting or feeding chases the gloom away.
-  Hungry or sad pets also walk more slowly.
-- **🕺 Dance parties:** any pet can dance (floating music notes included). Pick a specific
-  trick from the new *Tricks* menu.
-- **Always on top:** pets walk along the bottom of your screen above every window.
-- **Play with them:** click to pet, rub your mouse over them to stroke, drag to carry,
-  fling to throw, double-click to make them jump.
-- **Care:** food, energy and happiness go down over time. Feed them (each animal has a
-  favourite food), let them nap, and give them attention. Their faces show when they're
-  hungry, tired or sad. Extra meals make pets rounder, prolonged hunger makes them skinny,
-  and regular meals help them return to their usual shape. Pet House shows their current
-  condition and lets you feed everyone. Pets never die.
-- **Clean up:** animals leave one pile per three finished meals, starting about 30 seconds
-  after the third meal when the pet is awake and on the ground. Click a pile to pick it up,
-  or use **Clean up** in Pet House.
-  The ghost and robot skip this part of mealtime.
-- **Tricks:** zoomies, pouncing at your cursor, chasing their tail, rolling (panda),
-  pronking and head-butting the screen (goat), belly sliding (polar bear), and climbing
-  the screen edge to nap (koala).
+You need **Python 3.10 or newer**. The installers create a local `.venv`, install
+PySide6, add a **Desktop Pets** launcher, and start the app. Keep the project
+folder in place after installing because the launcher points to it.
 
-  ![Tricks](docs/tricks.png)
-- **Toys:** a bouncy ball they chase and kick, and a 🔴 laser pointer that drives them wild.
-- **Friends:** keep up to 10 pets. Nearby pets greet each other and sometimes start
-  a brief play tussle with a pounce, a soft paw swipe, a pretend nip, or a scratch.
-- **Friendship levels:** caring earns love. Levelling up sets off confetti and unlocks hats.
-  There are also seasonal hats (a pumpkin around Halloween and a Santa hat in December).
+### Linux
 
-  ![Hats](docs/hats.png)
-- **Pet House:** a control panel for every pet, with live previews, stats, names, looks,
-  hats and settings. Click the tray icon to open it. Use **Hide pet** to put one pet away
-  and **Show pet** to bring it back. Hiding also takes its bowl, effects and droppings
-  off the desktop and puts away the ball if it threw it. Visibility is saved between runs.
-
-  ![Pet House](docs/pet-house.png)
-- **Life events:** pets nap when you're away from the computer and welcome you back.
-  They celebrate birthdays and friendship milestones.
-- **Photos:** save a polaroid of one pet, or a group photo, to `Pictures/Desktop Pets`.
-
-  ![Group photo](docs/group-photo.png)
-- **Extras:**
-  - Optional break reminders: "stand up and stretch!", "drink some water 💧".
-  - Cartoon sounds, which you can mute.
-  - Sleepy pets at night.
-  - Start at login.
-  - Everything is saved between runs.
-
----
-
-## Install on Linux
-
-You need **Python 3.10 or newer**. Ubuntu 22.04 and later already include it.
-
-### 1. Install the system libraries Qt needs
+Install the Qt/X11 dependencies for your distribution.
 
 ```bash
-# Ubuntu / Debian / Mint / Pop!_OS
+# Ubuntu / Debian / Linux Mint / Pop!_OS
 sudo apt install python3-venv libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-xkb1
 
 # Fedora
 sudo dnf install python3 xcb-util-cursor xcb-util-wm xcb-util-keysyms libxkbcommon-x11
 
-# Arch / Manjaro
+# Arch Linux / Manjaro
 sudo pacman -S python xcb-util-cursor xcb-util-wm xcb-util-keysyms libxkbcommon-x11
 ```
 
-### 2. Get the code and run the installer
+Clone the project and run the installer from a desktop session.
 
 ```bash
 git clone https://github.com/AhmadReza2003H404/Desktop-Pet.git
@@ -101,192 +38,285 @@ cd Desktop-Pet
 ./install.sh
 ```
 
-The installer does four things:
-1. Creates a private Python environment in `.venv`.
-2. Installs PySide6.
-3. Adds **Desktop Pets** to your app menu.
-4. Starts your first pet.
-
-From then on, launch it from the app menu like any other app.
-
 <details>
-<summary>Manual install (without the script)</summary>
+<summary>Manual Linux installation</summary>
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python main.py --install   # optional: add to the app menu
-.venv/bin/python main.py             # run it
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python main.py --install  # optional desktop launcher
+.venv/bin/python main.py
 ```
+
 </details>
 
-**Linux notes**
-- On **Wayland** (the GNOME default), the app runs through XWayland automatically. That's
-  what allows it to stay on top and place pets anywhere. You don't need to set anything up.
-- The **tray icon** on GNOME needs the *AppIndicator* extension. Ubuntu has it enabled by
-  default. On other distros, install "AppIndicator and KStatusNotifierItem Support".
-- **Away mode** (napping while you're away) reads your idle time from GNOME. On other desktops,
-  that one feature simply stays off.
+On Linux the app uses Qt's X11 backend when `DISPLAY` is available. If you use
+Wayland, run it from a session with **XWayland** enabled. On GNOME, the tray icon
+typically needs an AppIndicator extension. You can also open Pet House by
+right-clicking a visible pet and choosing **Open Pet House…**.
 
----
+### Windows
 
-## Install on Windows
-
-### 1. Install Python
-
-Download **Python 3.10 or newer** from [python.org](https://www.python.org/downloads/windows/).
-In the installer, **tick "Add python.exe to PATH"**.
-
-You can also install it from a terminal:
-
-```powershell
-winget install Python.Python.3.12
-```
-
-### 2. Get the code
-
-Do one of these:
-- Click **Code → Download ZIP** on GitHub and unzip it, for example into `Documents\Desktop-Pet`.
-- Clone it with git:
-  ```powershell
-  git clone https://github.com/AhmadReza2003H404/Desktop-Pet.git
-  ```
-
-### 3. Run the installer
-
-Double-click **`install.bat`** in the folder. If Windows SmartScreen warns about it, click
-**More info → Run anyway**. The installer does four things:
-1. Creates a private Python environment in `.venv`.
-2. Installs PySide6.
-3. Adds **Desktop Pets** to the Start Menu.
-4. Starts your first pet.
-
-From then on, open **Desktop Pets** from the Start Menu.
+1. Install [Python 3.10 or newer](https://www.python.org/downloads/windows/).
+2. Clone the repository or download it from GitHub with **Code → Download ZIP**
+   and extract it to a folder you want to keep.
+3. Double-click `install.bat`. Open **Desktop Pets** from the Start Menu on
+   subsequent runs.
 
 <details>
-<summary>Manual install (without the script)</summary>
+<summary>Manual Windows installation</summary>
 
 ```powershell
 py -3 -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python main.py --install      # optional: add to the Start Menu
-.venv\Scripts\pythonw main.py               # run it (pythonw = no console window)
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe main.py --install  # optional Start Menu shortcut
+.venv\Scripts\python.exe main.py
 ```
+
+Use `.venv\Scripts\pythonw.exe main.py` to launch without a console window.
+
 </details>
 
-**Windows notes**
-- The pets walk on top of the taskbar. The tray icon may hide in the **^** overflow
-  area; drag it onto the taskbar to keep it visible.
-- **Start at login** (in Pet House or the menu) adds an entry to *Settings → Apps → Startup*.
+If the tray icon is out of sight, check the taskbar's hidden icons area. The
+**Start at login** option uses the current user's Windows Run entry.
 
----
+### Update an existing installation
 
-## How to play
+Quit Desktop Pets from its menu so it saves your pets. In a Git checkout, run
+`git pull --ff-only` from the project folder. If you installed from a ZIP, extract
+the new version and run its installer to update the launcher. Then open the app
+again. Pet data lives outside the project folder.
 
-| Do this | What happens |
-|---|---|
-| Click a pet | Pet it: hearts, purring, and +love |
-| Rub the mouse over it | Stroke it (sleeping pets stay asleep) |
-| Drag it | Carry it around. Let go mid-drag to throw it |
-| Double-click it | It jumps |
-| Right-click it | The pet menu: feed, play ball, tricks, dance, sit, sleep in a corner, follow your mouse, hats, rename, change animal, size, photos, Dot Dash, weather, achievements… |
-| Click the tray icon | Opens **Pet House** |
-| Pick **Hide this pet** in a pet's menu | Hides that pet from the desktop. Bring it back with **Show pet** in Pet House. |
-| Double-click the ball | Puts the ball away |
-| Click a pile of droppings | Cleans up the pile |
+## Controls
 
-From the command line:
+You start with a cat on the first launch. Click the tray icon or choose
+**Open Pet House…** from a pet's right-click menu to manage your pets. In Pet
+House, select a species and choose **Adopt** to add it. Use the **Animal**,
+**Look**, **Size** and **Hat** controls to customise an existing pet.
+
+| Action | Result |
+| --- | --- |
+| Click a pet | Pet it and earn friendship points. |
+| Rub the pointer over a pet | Stroke it. Sleeping pets stay asleep. |
+| Drag a pet | Pick it up. Release while moving to throw it. |
+| Double-click a pet | Make it jump. |
+| Right-click a pet | Open its actions, care controls, tricks and appearance settings. |
+| **Behaviour** in a pet's menu | Choose **Random walk**, **Stay here** or **Follow my mouse**. |
+| **Sit here**, **Sleep here** or **Sleep in corner** | Tell the pet where to rest. |
+| **Come here!** | Drop a visible pet in from above the pointer. |
+| **Hide this pet** or **Hide pet** | Put one pet away. Choose **Show pet** in Pet House to bring it back. |
+| **Hide desktop pets** | Temporarily hide all pets. **Show desktop pets** brings back the ones that were individually visible. |
+| **Say goodbye to …** | Remove that pet from your collection. The app keeps at least one pet. |
+
+Hiding a pet also hides its food bowl, effects and droppings, and puts away the
+ball if that pet threw it. Its individual visibility is remembered across
+restarts. The **Show desktop pets** action preserves each pet's individual
+visibility setting.
+
+![Pet House with pet controls and previews](docs/pet-house.png)
+
+### Command-line options
+
+Run the following examples from the project folder using your virtual
+environment's Python. On Windows, replace `.venv/bin/python` with
+`.venv\Scripts\python.exe`.
 
 ```bash
-python main.py                 # your saved pets
-python main.py kitten calico   # start with a particular animal
-python main.py --list          # every animal and look
-python main.py --install       # add to the app menu / Start Menu
+.venv/bin/python main.py                 # open with your saved pets
+.venv/bin/python main.py --list          # list species and look IDs
+.venv/bin/python main.py --install       # install the desktop launcher
+.venv/bin/python main.py dragon midnight # set the first pet to a Midnight dragon
 ```
 
-## Where your data lives
+A species and optional look apply to the first saved pet on startup. If Desktop
+Pets is already running, a second launch asks the current session to show its
+desktop pets. Use Pet House to change a species while the app is running.
 
-| | Linux | Windows |
-|---|---|---|
-| Pets and settings | `~/.config/desktop-pets/state.json` | `%APPDATA%\DesktopPets\state.json` |
+## Care and behaviour
+
+- **Food, energy and happiness.** Feed a pet its favourite food with **Feed**, or
+  serve every pet a bowl with **Feed everyone**. Hunger can make pets beg, low
+  energy makes them sleepy, and unhappy pets may sulk. Sleep restores energy.
+- **Body condition.** Repeated meals while full make pets rounder. Prolonged
+  hunger makes them visibly skinnier. Regular feeding helps them return to their
+  usual shape. Pet House shows **Skinny**, **Average** or **Round**. Pets never die.
+- **Cleanup.** Animals leave one pile of droppings per **three finished meals**.
+  The timer starts after the third meal. After about **30 seconds** of active
+  simulation, the pet waits until it is awake, grounded and free. Click a pile
+  to remove it or use **Clean up** in Pet House to clear all piles at once. The
+  Pixel Ghost and Pixel Robot skip this routine. Each pet's partial meal count
+  is saved.
+- **Play between pets.** Nearby pets in **Random walk** mode sometimes start a
+  brief tussle. One pounces, swipes a paw, makes a pretend nip or makes a
+  scratching motion. The other hops back and they separate after about a second.
+  These gestures are playful and cause no injury.
+- **Sleep.** Pets are more likely to nap late at night. On GNOME and Windows,
+  the app can also use system idle time to send pets to sleep while you are
+  away. Dragons curl up, fold a wing over their head and leave their snout
+  peeking out, including the Midnight dragon.
+- **Friendship.** Feeding, petting and other interactions earn friendship points.
+  Higher levels unlock hats, and seasonal accessories appear around Halloween
+  and in December. Pets also celebrate birthdays and milestones.
+
+![Examples of hats and accessories](docs/hats.png)
+
+## Pet catalogue
+
+Choose a look in Pet House or pass its ID on the command line. The IDs below
+also appear in `main.py --list`.
+
+| Pet | Species ID | Look IDs |
+| --- | --- | --- |
+| Cat | `cat` | `tabby`, `gray`, `black`, `siamese`, `tuxedo`, `calico` |
+| Kitten | `kitten` | `tabby`, `gray`, `black`, `siamese`, `tuxedo`, `calico` |
+| Dog | `dog` | `shiba`, `pug`, `dalmatian`, `husky`, `corgi` |
+| Puppy | `puppy` | `shiba`, `pug`, `dalmatian`, `husky`, `corgi` |
+| Goat | `goat` | `white`, `brown`, `spotted`, `black` |
+| Koala | `koala` | `gray`, `silver`, `chocolate` |
+| Panda | `panda` | `classic`, `qinling` |
+| Polar Bear | `polar_bear` | `snow`, `cream`, `scarf` |
+| Dragon | `dragon` | `jade`, `ember`, `amethyst`, `midnight` |
+| Sea Star | `sea_star` | `coral`, `sunshine`, `violet` |
+| Parrot | `parrot` | `scarlet`, `budgie`, `blue_and_gold` |
+| Duck | `duck` | `duckling`, `mallard`, `snow` |
+| Owl | `owl` | `barn`, `snowy`, `tawny` |
+| T. rex | `t_rex` | `fern`, `rust`, `blue` |
+| Triceratops | `triceratops` | `orchid`, `moss`, `apricot` |
+| Stegosaurus | `stegosaurus` | `jade`, `sunset`, `berry` |
+| Pixel Ghost | `ghost` | `minty`, `lavender`, `lemon`, `bubblegum`, `sky`, `sheet`, `midnight` |
+| Pixel Robot | `robot` | `silver`, `retro_red`, `toy_blue`, `mint`, `gold` |
+| Pixel Slime | `slime` | `lime`, `ocean`, `strawberry`, `grape`, `honey`, `golden` |
+
+## Tricks, games and extras
+
+- **Tricks.** Choose **Do a trick!** for a surprise, or open **Tricks** to select
+  one. Dragons and birds can take flight, sea stars can spin, and dinosaurs can
+  stomp. Pandas roll, goats pronk and headbutt, polar bears belly-slide, and
+  koalas can climb the screen edge. Every pet can dance. The pixel pets can
+  haunt, bounce or rocket-jump depending on the species.
+- **Toys.** **Play ball** throws a shared bouncy ball that pets can chase and
+  kick. Drag it to throw it yourself, or double-click it to put it away.
+  Toggle the **Laser pointer** to give interested pets another moving target.
+- **Dot Dash.** Start a **60-second** round from Pet House or the menu. Regular
+  dots are worth 10 points, power dots are worth 50 and give a speed boost,
+  and bonus stars are worth 150. The highest score wins.
+- **Weather.** Choose snow, rain, autumn leaves, cherry blossoms or fireflies
+  for a click-through overlay. **Auto (by season)** uses the calendar month.
+- **Achievements.** Track progress toward **22 achievements** in the
+  **Achievements** submenu. Try **First flight**, **Clean sweep** or **Full house**.
+- **Photos.** Choose **Take a photo** for one pet or **Group photo** for your
+  collection. Portraits are saved as PNG files in the **Desktop Pets** folder
+  inside your system Pictures folder.
+- **Settings.** Mute **Sounds**, enable **Break reminders**, or turn on
+  **Start at login** from Pet House or the menu.
+
+![A group photo from Desktop Pets](docs/group-photo.png)
+
+[Trick examples](docs/tricks.png) · [Pixel pet examples](docs/pixel-pets.png)
+
+## Saved data
+
+The app autosaves about every **30 seconds** and saves again on a normal quit.
+The save contains your pets, names, looks, sizes, hats, friendship, needs,
+individual visibility, droppings, achievements and settings. The ball, laser
+and current Dot Dash round are temporary.
+
+| Item | Linux default | Windows default |
+| --- | --- | --- |
+| Save file | `~/.config/desktop-pets/state.json` | `%APPDATA%\DesktopPets\state.json` |
 | Generated sounds | `~/.cache/desktop-pets/` | `%LOCALAPPDATA%\DesktopPets\` |
 | Photos | `~/Pictures/Desktop Pets/` | `Pictures\Desktop Pets\` |
-| App menu entry | `~/.local/share/applications/desktop-pets.desktop` | Start Menu → *Desktop Pets* |
+| Launcher | `~/.local/share/applications/desktop-pets.desktop` | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Desktop Pets.lnk` |
 
-## Uninstall
+On Linux the app respects `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` and
+`XDG_DATA_HOME`. To back up or move your collection, quit the app, then copy
+`state.json`. Back up the Pictures folder separately if you want to keep
+your portraits.
 
-1. Quit the app: tray icon → **Quit**.
-2. Turn off **Start at login** if you enabled it.
-3. Delete the project folder, and the data folders above if you want a clean slate.
+### Troubleshooting
 
-## Add your own animal
+| Symptom | What to check |
+| --- | --- |
+| Qt cannot load the `xcb` plugin | Install the Linux dependencies above and run from a desktop session with X11 or XWayland. |
+| No tray icon | On GNOME, check AppIndicator support. On Windows, check the hidden icons area. A pet's right-click menu also opens Pet House. |
+| A pet is missing | Open Pet House and use **Show pet** for that animal. If the desktop was hidden as a group, use **Show desktop pets**. |
+| New code is on disk and the old app is still running | Quit the current session from its menu, then open Desktop Pets again. |
+| A pet has just eaten and there is no pile | Each pet needs three finished meals. The digestive delay and the pet's current activity determine when it appears. |
 
-Every animal is one file in `species/`. Subclass `Quadruped` (in `render/quadruped.py`):
-it already does every pose and trick. Then describe the look:
+### Uninstall
+
+1. Turn off **Start at login** if you enabled it, then choose **Quit**.
+2. Remove the app-menu launcher listed above and delete the project folder.
+   On Linux, the generated launcher icon is under
+   `~/.local/share/icons/hicolor/256x256/apps/desktop-pets.png` by default.
+3. Delete the save and sound cache only if you want to discard them. Keep or
+   remove the Pictures folder's **Desktop Pets** subfolder separately.
+
+## Development
+
+The project uses Python and PySide6. Install the requirements into `.venv`,
+then run the test suite. The tests use Qt's offscreen backend by default.
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+```powershell
+.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+The tests cover species rendering, feeding and digestion, persistence, hiding
+and revealing pets, menus, screen boundaries, tricks and play between pets.
+For desktop integration changes, also try the app under your normal display
+server and use both the tray and pet context menus.
+
+### Add a pet
+
+Add a module under `species/` with a concrete `Pet` subclass. Set a unique
+`species` ID, a display `name` and a list of `variants`. The registry discovers
+new species when the app starts. Use the existing renderers for different
+styles.
+
+| Renderer | Good starting points |
+| --- | --- |
+| [Quadruped](render/quadruped.py) | Four-legged designs with shared poses. See [Panda](species/panda.py). |
+| [CartoonPet](render/cartoon.py) | Custom drawn shapes, wings or specialised poses. See [Dragon](species/dragon.py) and [the dinosaurs](species/dinosaurs.py). |
+| [PixelPet](render/pixel.py) | Sprite grids with palettes and animated faces. See [Slime](species/slime.py) and [Robot](species/robot.py). |
+
+For example, save this as `species/fox.py` and restart the app. The fox will
+appear in Pet House and in `main.py --list`.
 
 ```python
 from PySide6.QtGui import QColor
-from core.pet import State
+
 from render.quadruped import Quadruped
 
 
 class Fox(Quadruped):
     species = "fox"
     name = "Fox"
-    palettes = {"red": {"base": QColor(230, 110, 50)}, "arctic": {"base": QColor(245, 245, 250)}}
+    palettes = {
+        "red": {"base": QColor(230, 110, 50)},
+        "arctic": {"base": QColor(245, 245, 250)},
+    }
     variants = list(palettes)
     nose_kind = "dog"
     muzzle = (0.15, 0.33, 0.38, 0.26)
-    specials = ["pounce", "zoomies"]
     favorite_food = "fish"
+    specials = ["pounce", "zoomies"]
 
     def behind_head(self, p, c, r, v):
         self.pointy_ears(p, c, r, height=1.5)
 ```
 
-Save it as `species/fox.py`. The fox then shows up in every menu, in Pet House, and in `--list`
-without any other changes. Look at `species/panda.py` for a short complete example.
+### Project layout
 
-### Or a pixel-art one
-
-Subclass `PixelPet` (in `render/pixel.py`) and draw the sprite as text. Each character
-is a colour from the palette (`O` outline, `B` base, `L` light, `S` shade, `P` blush), and
-`.` is see-through. Eyes and mouth are drawn on top, so they still follow your mouse:
-
-```python
-from PySide6.QtGui import QColor
-from render.pixel import EyeBox, PixelPet, palette
-
-
-class Blob(PixelPet):
-    species = "blob"
-    name = "Blob"
-    palettes = {"teal": palette(QColor(80, 200, 190))}
-    variants = ["teal"]
-    eyes = [EyeBox(2, 2), EyeBox(6, 2)]
-    mouth_at = (3, 5)
-    specials = ["pronk", "dance"]
-
-    def frame(self, view):
-        return ["..OOOOOO..",
-                ".OBBBBBBO.",
-                "OBBBBBBBBO",
-                "OBBBBBBBBO",
-                "OBPBBBBPBO",
-                "OBBBBBBBBO",
-                ".OOOOOOOO."]
-```
-
-See `species/slime.py`, `species/ghost.py` and `species/robot.py` for complete examples.
-
-## Project layout
-
-```
-main.py            entry point
-core/              behaviour: pet interface, brain, physics, needs, tricks, levels, achievements, saving
-render/            drawing: shared skeleton (quadruped.py), pixel-art pets (pixel.py), faces, hats, food
-species/           one file per animal
-ui/                windows: pet window, Pet House, menus, tray, ball, laser, Dot Dash, weather, photos, sounds
-```
-
-Made with Python and [PySide6](https://doc.qt.io/qtforpython-6/) (Qt).
+| Path | Purpose |
+| --- | --- |
+| `main.py` | Launch the app, list species or install a launcher. |
+| `core/` | Behaviour, needs, physics, tricks, friendship, achievements and saving. |
+| `render/` | Shared poses, pixel sprites, faces, hats and food. |
+| `species/` | Pet appearances and species-specific behaviour. |
+| `ui/` | Desktop windows, Pet House, menus, games, weather, sound and photos. |
+| `tests/` | Automated behaviour and Qt regression tests. |
+| `docs/` | Screenshots and other README assets. |
