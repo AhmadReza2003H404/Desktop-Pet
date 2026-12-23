@@ -50,12 +50,18 @@ class NutritionTests(unittest.TestCase):
         self.assertAlmostEqual(active.fullness, closed.fullness)
         self.assertAlmostEqual(active.body_condition, closed.body_condition)
 
-    def test_digestion_waits_and_consumes_each_meal_once(self):
+    def test_digestion_queues_one_pile_every_three_meals(self):
         needs = Needs()
         needs.fed()
-        needs.tick(DIGESTION_TIME / 2, State.IDLE)
         needs.fed()
         needs.fed(digests=False)
+        needs.tick(DIGESTION_TIME, State.IDLE)
+        self.assertFalse(needs.finish_digestion())
+        needs = Needs.from_dict(needs.to_dict())
+        needs.fed()
+        needs.tick(DIGESTION_TIME / 2, State.IDLE)
+        for _ in range(3):
+            needs.fed()
         needs.catch_up(3600)
         needs = Needs.from_dict(needs.to_dict())
         self.assertFalse(needs.finish_digestion())
@@ -63,6 +69,13 @@ class NutritionTests(unittest.TestCase):
             needs.tick(DIGESTION_TIME / 2, State.IDLE)
             self.assertTrue(needs.finish_digestion())
             self.assertFalse(needs.finish_digestion())
+
+    def test_older_digestion_queue_is_grouped_into_threes(self):
+        needs = Needs.from_dict({"digestion": [0, 5, 10, 20, 25]})
+        self.assertEqual(needs.digestion, [10])
+        self.assertEqual(needs.digestion_meals, 2)
+        needs.fed()
+        self.assertEqual(needs.digestion, [10, DIGESTION_TIME])
 
 
 class QtCareTests(unittest.TestCase):
@@ -224,17 +237,18 @@ class QtCareTests(unittest.TestCase):
         win.body.y = win.body.floor(area)
         win._sync_position()
         app.laser = object()  # any attempt to chase it would access an absent x
-        win.brain.set_state(State.IDLE, 30)
-        win.feed()
-        for _ in range(320):
-            win.last_tick = time.monotonic() - 0.05
-            win._tick()
-            if win.food is None:
-                break
+        for meal in range(1, 4):
+            win.brain.set_state(State.IDLE, 30)
+            win.feed()
+            for _ in range(320):
+                win.last_tick = time.monotonic() - 0.05
+                win._tick()
+                if win.food is None:
+                    break
+            self.assertIsNone(win.food)
+            self.assertEqual(app.achievements.stats["meals"], meal)
+            self.assertEqual(len(win.needs.digestion), meal // 3)
         app.laser = None
-        self.assertIsNone(win.food)
-        self.assertEqual(app.achievements.stats["meals"], 1)
-        self.assertEqual(len(win.needs.digestion), 1)
         win.needs.digestion[0] = 0
         win.brain.set_state(State.IDLE, 30)
         win._tend_digestion(area)

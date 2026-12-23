@@ -15,6 +15,7 @@ FULL_AT = 90.0
 LEAN_TIME = 90 * 60
 RECOVERY_TIME = 55 * 60
 DIGESTION_TIME = 30.0
+MEALS_PER_DROPPING = 3
 MAX_PENDING = 8
 
 
@@ -29,6 +30,7 @@ class Needs:
     happiness: float = 80.0
     body_condition: float = 0.0  # -1 lean, 0 usual, +1 round
     digestion: list[float] = field(default_factory=list)
+    digestion_meals: int = 0
 
     @property
     def body_label(self) -> str:
@@ -89,8 +91,12 @@ class Needs:
             self.body_condition = min(0.0, self.body_condition + 0.22)
         self.fullness = _clamp(meal)
         self.happiness = _clamp(self.happiness + 8)
-        if digests and len(self.digestion) < MAX_PENDING:
-            self.digestion.append(DIGESTION_TIME)
+        if digests:
+            self.digestion_meals += 1
+            if self.digestion_meals == MEALS_PER_DROPPING:
+                self.digestion_meals = 0
+                if len(self.digestion) < MAX_PENDING:
+                    self.digestion.append(DIGESTION_TIME)
 
     def finish_digestion(self) -> bool:
         if self.digestion and self.digestion[0] <= 0:
@@ -108,6 +114,7 @@ class Needs:
             "happiness": round(self.happiness, 2),
             "body_condition": round(self.body_condition, 4),
             "digestion": [round(seconds, 2) for seconds in self.digestion],
+            "digestion_meals": self.digestion_meals,
         }
 
     @classmethod
@@ -126,4 +133,12 @@ class Needs:
         if isinstance(digestion, list):
             needs.digestion = sorted(max(0.0, min(DIGESTION_TIME, v)) for v in digestion[:MAX_PENDING]
                                      if isinstance(v, (int, float)) and isfinite(v))
+        meals = data.get("digestion_meals")
+        if type(meals) is int:
+            needs.digestion_meals = max(0, min(MEALS_PER_DROPPING - 1, meals))
+        elif "digestion_meals" not in data:
+            # Older saves queued a timer for every meal. Keep the third
+            # timer of each group and credit the leftover meals.
+            needs.digestion_meals = len(needs.digestion) % MEALS_PER_DROPPING
+            needs.digestion = needs.digestion[MEALS_PER_DROPPING - 1::MEALS_PER_DROPPING]
         return needs

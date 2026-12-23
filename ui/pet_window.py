@@ -95,6 +95,7 @@ class PetWindow(QWidget):
         self.pet = pet
         if not pet.leaves_droppings:
             self.needs.digestion.clear()
+            self.needs.digestion_meals = 0
         pet.hat = getattr(self, "hat", "none")
         self.brain = Brain(pet, self.needs)
         self.brain.mode = mode

@@ -40,8 +40,9 @@ your computer. Works on **Linux** and **Windows**.
   hungry, tired or sad. Extra meals make pets rounder, prolonged hunger makes them skinny,
   and regular meals help them return to their usual shape. Pet House shows their current
   condition and lets you feed everyone. Pets never die.
-- **Clean up:** about 30 seconds after a meal, an animal can leave droppings when it is
-  awake and on the ground. Click a pile to pick it up, or use **Clean up** in Pet House.
+- **Clean up:** animals leave one pile per three finished meals, starting about 30 seconds
+  after the third meal when the pet is awake and on the ground. Click a pile to pick it up,
+  or use **Clean up** in Pet House.
   The ghost and robot skip this part of mealtime.
 - **Tricks:** zoomies, pouncing at your cursor, chasing their tail, rolling (panda),
   pronking and head-butting the screen (goat), belly sliding (polar bear), and climbing
