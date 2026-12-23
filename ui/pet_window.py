@@ -16,16 +16,15 @@ from core.behavior import Brain, Mode, is_night
 from core.needs import Needs
 from core import progress
 from core.pet import Pet, PetView, State
-from core.paths import LINUX
 from core.physics import Body
 from ui.effects import Effects
 from ui.food import Food
-from ui.menu import fill_menu
+from ui.menu import SIZES, fill_menu
 
 if TYPE_CHECKING:
     from ui.app import PetApp
 
-FPS = 60
+FRAME_MS = 32
 THROW_SAMPLE_SECONDS = 0.08  # how much recent drag movement counts towards a throw
 DRAG_THRESHOLD = 6           # px the mouse must move before a click becomes a drag
 STROKE_PER_HEART = 350       # px of rubbing the mouse over the pet per heart
@@ -62,13 +61,17 @@ class PetWindow(QWidget):
         self.hat = hat if progress.hat_allowed(hat, love) else "none"
         self.effects = Effects()
         self.food: Food | None = None
+        self.menu: QMenu | None = None
 
         area = self._area()
         start_x = x if x is not None else area.center().x() - pet.width / 2
         self.body = Body(x=start_x, y=area.top(), w=pet.width, h=pet.height)
-        self.brain: Brain | None = None
-        self.set_pet(pet)
+        self.pet = pet
+        pet.hat = self.hat
+        self.brain = Brain(pet, needs)
         self.brain.mode = mode
+        self.setFixedSize(pet.width, pet.height)
+        self._sync_position()
 
         self.start = time.monotonic()
         self.last_tick = self.start
@@ -83,45 +86,68 @@ class PetWindow(QWidget):
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
-        self.timer.start(1000 // FPS)
 
     # --- setup ---------------------------------------------------------------
 
+    def change_look(self, cls: type[Pet], variant: str, size: str):
+        if (type(self.pet), self.pet.variant, self.size_name) == (cls, variant, size):
+            return
+        self.size_name = size
+        self.set_pet(cls(variant, SIZES[size]))
+
     def set_pet(self, pet: Pet):
-        """Swap in a different animal or size; it drops in from where the old one stood."""
-        bottom = self.body.y + self.body.h
-        mode = self.brain.mode if self.brain else Mode.WANDER
-        self.body.x += (self.body.w - pet.width) / 2
+        """Change the sprite while keeping its current position and activity."""
+        area = self._area()
+        dx = (self.body.w - pet.width) / 2
+        dy = self.body.h - pet.height
+        resized = bool(dx or dy)
+        species_changed = type(self.pet) is not type(pet)
         self.pet = pet
         if not pet.leaves_droppings:
             self.needs.digestion.clear()
             self.needs.digestion_meals = 0
-        pet.hat = getattr(self, "hat", "none")
-        self.brain = Brain(pet, self.needs)
-        self.brain.mode = mode
-        self.body.w, self.body.h = pet.width, pet.height
-        self.body.y = bottom - pet.height - 40
-        self.body.vx = self.body.vy = 0
-        self.setFixedSize(pet.width, pet.height)
-        self._sync_position()
+        pet.hat = self.hat
+        self.brain.pet = pet
+        if resized:
+            self.body.w, self.body.h = pet.width, pet.height
+            self.body.x = self.body.clamp_x(area, self.body.x + dx)
+            self.body.y = max(area.top(), min(self.body.floor(area), self.body.y + dy))
+            self.brain.target_x = self.body.clamp_x(area, self.brain.target_x + dx)
+            if self.dragging:
+                self.grab_offset -= QPointF(dx, dy)
+            self.setFixedSize(pet.width, pet.height)
+            self._sync_position()
+        if (species_changed or resized) and self.brain.special:
+            if self.body.on_ground(area):
+                self.brain.set_state(State.IDLE, 2.0)
+            else:
+                self.brain.release()
+        self.update()
         self.app.pet_changed(self)
 
     def show_all(self):
         if self.hidden or self.app.pets_hidden:
             return
         self.show()
-        self.effects.show()
+        self._sync_effects()
         if self.food:
             self.food.show()
+        if not self.timer.isActive():
+            self.last_tick = time.monotonic()
+            self.timer.start(FRAME_MS)
 
     def hide_all(self):
+        self.timer.stop()
+        self._cancel_drag()
+        if self.menu is not None:
+            self.menu.close()
         self.hide()
         self.effects.hide()
         if self.food:
             self.food.hide()
 
     def close_all(self):
-        self.timer.stop()
+        self.hide_all()
         for w in (self.effects, self.food):
             if w:
                 w.close()
@@ -132,7 +158,27 @@ class PetWindow(QWidget):
         return screen.availableGeometry()
 
     def _sync_position(self):
-        self.move(round(self.body.x), round(self.body.y))
+        x, y = round(self.body.x), round(self.body.y)
+        if (self.x(), self.y()) != (x, y):
+            self.move(x, y)
+
+    def _sync_effects(self):
+        if self.effects.busy:
+            self.effects.place(self.geometry())
+            if not self.effects.isVisible():
+                self.effects.show()
+            self.effects.update()
+        elif self.effects.isVisible():
+            self.effects.hide()
+
+    def _cancel_drag(self):
+        if self.dragging:
+            self.body.vx = self.body.vy = 0
+            self.brain.release()
+            self.unsetCursor()
+        self.dragging = False
+        self.press_pos = None
+        self.drag_trail.clear()
 
     # --- actions (menu, tray) -----------------------------------------------
 
@@ -167,20 +213,17 @@ class PetWindow(QWidget):
 
     def come_here(self):
         """Drop in from the top of the screen above the mouse."""
-        area = self._area()
+        if self.hidden or self.app.pets_hidden:
+            return
         cursor = QCursor.pos()
+        screen = QGuiApplication.screenAt(cursor) or QGuiApplication.primaryScreen()
+        area = screen.availableGeometry()
         self.brain.grab()
         self.body.x = max(area.left(), min(area.right() + 1 - self.body.w, cursor.x() - self.body.w / 2))
         self.body.y = area.top()
         self.body.vx = self.body.vy = 0
         self.brain.release()
         self._sync_position()
-        if self.hidden:
-            self.app.set_pet_hidden(self, False)
-        elif self.app.pets_hidden:
-            self.app.show_all()
-        else:
-            self.show_all()
 
     def remind(self, text: str):
         """Break reminder: a long bubble, a little noise, and a trick to catch your eye."""
@@ -306,7 +349,7 @@ class PetWindow(QWidget):
         now = time.monotonic()
         dt = min(now - self.last_tick, 0.05)  # don't explode after a stall
         self.last_tick = now
-        if not self.isVisible():
+        if not self.isVisible() or (self.menu is not None and self.menu.isVisible()):
             return
 
         area = self._area()
@@ -325,13 +368,9 @@ class PetWindow(QWidget):
 
         if self.brain.state != State.DRAGGED:
             self._sync_position()
-        if LINUX:  # X11 bypass windows need a nudge; Windows keeps "on top" windows on top
-            self.raise_()
-        self.effects.step(dt)
-        self.effects.place(self.geometry())
-        if LINUX:
-            self.effects.raise_()
-        self.effects.update()
+        if self.effects.busy:
+            self.effects.step(dt)
+        self._sync_effects()
         self.update()
 
     def _tend_food(self, dt: float, area):
@@ -410,7 +449,7 @@ class PetWindow(QWidget):
 
     def _tend_ball(self, area):
         ball = self.app.ball
-        if (ball is None or not ball.alive or self.food or self.brain.mode != Mode.WANDER
+        if (ball is None or not ball.isVisible() or not ball.alive or self.food or self.brain.mode != Mode.WANDER
                 or self.needs.tired or self.brain.state not in (State.IDLE, State.SIT, State.WALK)
                 or self.brain.goal is not None):
             return
@@ -530,11 +569,20 @@ class PetWindow(QWidget):
             self.grab_offset = e.position()
             self.drag_trail = [(time.monotonic(), e.globalPosition())]
         elif e.button() == Qt.RightButton:
-            menu = QMenu()
+            self._cancel_drag()
+            if self.menu is not None:
+                return
+            menu = self.menu = QMenu(self)
             fill_menu(menu, self, self.app)
             menu.addSeparator()
             self.app.fill_app_menu(menu)
-            menu.exec(e.globalPosition().toPoint())
+            menu.aboutToHide.connect(self._close_menu)
+            menu.popup(e.globalPosition().toPoint())
+
+    def _close_menu(self):
+        menu, self.menu = self.menu, None
+        if menu is not None:
+            menu.deleteLater()
 
     def mouseMoveEvent(self, e):
         pos = e.globalPosition()
@@ -552,6 +600,8 @@ class PetWindow(QWidget):
             self.body.y = pos.y() - self.grab_offset.y()
             self._sync_position()
             return
+        if self.press_pos is not None:
+            self._cancel_drag()
 
         # hovering with no button held: rubbing the pet
         if self.last_hover is not None:
@@ -575,8 +625,11 @@ class PetWindow(QWidget):
         if self.dragging:
             (t0, p0), (t1, p1) = self.drag_trail[0], self.drag_trail[-1]
             span = max(t1 - t0, 1e-3)
-            self.body.vx = (p1.x() - p0.x()) / span
-            self.body.vy = (p1.y() - p0.y()) / span
+            if time.monotonic() - t1 <= THROW_SAMPLE_SECONDS:
+                self.body.vx = (p1.x() - p0.x()) / span
+                self.body.vy = (p1.y() - p0.y()) / span
+            else:
+                self.body.vx = self.body.vy = 0
             self.brain.release()
             self.unsetCursor()
             if math.hypot(self.body.vx, self.body.vy) > BIG_THROW:

@@ -14,7 +14,6 @@ from PySide6.QtCore import QPointF, QRect, Qt, QTimer
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
-from core.paths import LINUX
 from render.pixel import glow
 
 KINDS = {
@@ -102,8 +101,6 @@ class Weather(QWidget):
                 q[0] += math.sin(t * 1.3 + q[4]) * 25 * dt + (12 if self.kind != "snow" else 0) * dt
             if q[1] > h + 20:
                 self.parts[i] = self._spawn()
-        if LINUX and int(t * 30) % 15 == 0:
-            self.raise_()
         self.update()
 
     def paintEvent(self, _):

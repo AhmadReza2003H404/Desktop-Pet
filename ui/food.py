@@ -4,7 +4,6 @@ from PySide6.QtCore import QRect, QRectF, Qt
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QWidget
 
-from core.paths import LINUX
 from core.physics import Body
 from render.food import draw_food
 
@@ -47,8 +46,6 @@ class Food(QWidget):
         x, y = round(self.body.x), round(self.body.y)
         if (self.x(), self.y()) != (x, y):
             self.move(x, y)
-        if LINUX:  # X11 bypass windows need a nudge; Windows keeps "on top" windows on top
-            self.raise_()
 
     def set_bites(self, bites: int):
         if bites != self.bites:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
@@ -9,7 +10,7 @@ from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from core.pet import Pet, PetView, State
-from ui.menu import fill_menu, stats_line
+from ui.menu import add_lazy_menu, fill_menu, stats_line
 
 if TYPE_CHECKING:
     from ui.app import PetApp
@@ -18,6 +19,13 @@ ICON_SIZE = 64
 
 
 def pet_icon(pet: Pet) -> QIcon:
+    return _pet_icon(type(pet), pet.variant, pet.hat)
+
+
+@lru_cache(maxsize=64)
+def _pet_icon(cls: type[Pet], variant: str, hat: str) -> QIcon:
+    pet = cls(variant)
+    pet.hat = hat
     pixmap = QPixmap(ICON_SIZE, ICON_SIZE)
     pixmap.fill(Qt.transparent)
     p = QPainter(pixmap)
@@ -40,12 +48,17 @@ class Tray(QSystemTrayIcon):
     def refresh(self):
         if not self.app.windows:
             return
-        self.setIcon(pet_icon(self.app.windows[0].pet))
+        icon = pet_icon(self.app.windows[0].pet)
+        if self.icon().cacheKey() != icon.cacheKey():
+            self.setIcon(icon)
         self.setToolTip("\n".join(f"{w.pet_name}{' (hidden)' if w.hidden else ''}: {stats_line(w)}"
                                   for w in self.app.windows))
 
     def _rebuild(self):
+        submenus = [action.menu() for action in self.menu.actions() if action.menu() is not None]
         self.menu.clear()
+        for submenu in submenus:
+            submenu.deleteLater()
         windows = self.app.windows
         self.menu.addAction("Show desktop pets" if self.app.pets_hidden else "Hide desktop pets",
                             self.app.toggle_hidden)
@@ -55,7 +68,8 @@ class Tray(QSystemTrayIcon):
         else:
             for win in windows:
                 suffix = " (hidden)" if win.hidden else ""
-                fill_menu(self.menu.addMenu(f"{win.pet_name} the {win.pet.name}{suffix}"), win, self.app)
+                add_lazy_menu(self.menu, f"{win.pet_name} the {win.pet.name}{suffix}",
+                              lambda menu, pet=win: fill_menu(menu, pet, self.app))
         self.menu.addSeparator()
         self.app.fill_app_menu(self.menu)
         self.refresh()

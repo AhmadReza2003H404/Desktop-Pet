@@ -16,7 +16,6 @@ from PySide6.QtCore import QPointF, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath
 from PySide6.QtWidgets import QWidget
 
-from core.paths import LINUX
 from render.pixel import glow
 
 BAND = 120          # px tall strip along the bottom of the screen
@@ -141,8 +140,6 @@ class DotDash(QWidget):
         for pop in self.pops:
             pop[1] += dt
         self.pops = [p for p in self.pops if p[1] < 1.0]
-        if LINUX and int(self.elapsed * 30) % 15 == 0:  # stay over other apps; pets raise themselves above us
-            self.raise_()
         self.update()
 
     def stop(self):

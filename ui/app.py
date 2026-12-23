@@ -13,6 +13,7 @@ from core import save
 from core.achievements import ACHIEVEMENTS, Achievement, Tracker
 from core.behavior import Mode
 from core.needs import Needs
+from core.paths import LINUX
 from core.pet import Pet, State
 from ui import system
 from ui.arcade import DotDash
@@ -50,6 +51,7 @@ class PetApp(QObject):
         self.pets_hidden = False
         self.droppings: list[Droppings] = []
         self.ball: Ball | None = None
+        self.ball_owner: PetWindow | None = None
         self.panel = None  # Pet House window, made on first open
         self.laser: Laser | None = None
         self.laser_until = 0.0
@@ -148,6 +150,13 @@ class PetApp(QObject):
             return
         self.windows.remove(win)
         win.close_all()
+        if self.ball_owner is win:
+            self.remove_ball()
+        for pile in self.droppings[:]:
+            if pile.owner is win:
+                self.droppings.remove(pile)
+                pile.close()
+        self._sync_droppings()
         self.save()
         if self.panel:
             self.panel.rebuild()
@@ -160,6 +169,8 @@ class PetApp(QObject):
         win.hidden = hidden
         if hidden:
             win.hide_all()
+            if self.ball_owner is win:
+                self.remove_ball()
             if (self.tray is None and not any(pet.isVisible() for pet in self.windows)
                     and (self.panel is None or not self.panel.isVisible())):
                 self.open_panel()
@@ -167,6 +178,7 @@ class PetApp(QObject):
             self.show_all()
         else:
             win.show_all()
+        self._sync_droppings()
         if self.panel:
             self.panel.refresh()
         self.save()
@@ -181,19 +193,15 @@ class PetApp(QObject):
         from ui.panel import PetHouse  # only built when first needed
         if self.panel is None:
             self.panel = PetHouse(self)
-        self.panel.rebuild()
         self.panel.show()
         self.panel.raise_()
         self.panel.activateWindow()
 
     def show_all(self):
         self.pets_hidden = False
-        for pile in self.droppings:
-            pile.show()
+        self._sync_droppings()
         for win in self.windows:
             win.show_all()
-        if self.ball:
-            self.ball.show()
         if all(win.hidden for win in self.windows):
             self.open_panel()
 
@@ -203,10 +211,8 @@ class PetApp(QObject):
         self.pets_hidden = True
         for win in self.windows:
             win.hide_all()
-        for pile in self.droppings:
-            pile.hide()
-        if self.ball:
-            self.ball.hide()
+        self._sync_droppings()
+        self.remove_ball()
 
     def feed_all(self):
         for win in self.windows:
@@ -221,22 +227,32 @@ class PetApp(QObject):
             x = round(centre + win.brain.facing * distance)
         if len(self.droppings) >= MAX_DROPPINGS:
             self.droppings.pop(0).close()
-        pile = Droppings(x, area, self.clean_dropping)
+        pile = Droppings(x, area, self.clean_dropping, win)
         self.droppings.append(pile)
-        pile.show()
+        self._sync_droppings()
 
     def _restore_droppings(self, positions):
         if not isinstance(positions, list):
             return
         for point in positions[-MAX_DROPPINGS:]:
-            if (not isinstance(point, list) or len(point) != 2
-                    or not all(type(value) is int and abs(value) < 100_000 for value in point)):
+            if (not isinstance(point, list) or len(point) not in (2, 3)
+                    or not all(type(value) is int and abs(value) < 100_000 for value in point[:2])):
                 continue
-            x, y = point
+            x, y = point[:2]
+            owner_index = point[2] if len(point) == 3 else (0 if len(self.windows) == 1 else None)
+            owner = None
+            if type(owner_index) is int and 0 <= owner_index < len(self.windows):
+                owner = self.windows[owner_index]
             screen = QGuiApplication.screenAt(QPoint(x, y)) or QGuiApplication.primaryScreen()
-            pile = Droppings(x, screen.availableGeometry(), self.clean_dropping)
-            self.droppings.append(pile)
-            pile.show()
+            self.droppings.append(Droppings(x, screen.availableGeometry(), self.clean_dropping, owner))
+        self._sync_droppings()
+
+    def _sync_droppings(self):
+        # Old multi-pet saves did not record who left each pile.
+        show_unowned = all(not win.hidden for win in self.windows)
+        for pile in self.droppings:
+            owner_shown = not pile.owner.hidden if pile.owner is not None else show_unowned
+            pile.setVisible(not self.pets_hidden and owner_shown)
 
     def clean_dropping(self, pile: Droppings):
         if pile in self.droppings:
@@ -258,6 +274,7 @@ class PetApp(QObject):
     def _socialise(self):
         """Once a second: nearby pets greet each other; now and then one chases another."""
         self.ticks += 1
+        self._restack_overlays()
         self._maybe_remind()
         if self.laser and time.monotonic() > self.laser_until:
             self.toggle_laser()
@@ -300,7 +317,8 @@ class PetApp(QObject):
             if self.away_since is None:
                 self.away_since = time.time() - idle
             for win in self.windows:  # every check, so a pet that was mid-air also tucks in
-                if win.food is None and win.brain.state not in (State.SLEEP, State.POOP) and win.brain.grounded:
+                if (win.isVisible() and win.food is None and win.brain.state not in (State.SLEEP, State.POOP)
+                        and win.brain.grounded):
                     win.command(State.SLEEP)
         elif self.away_since is not None and idle < 5:
             gone = time.time() - self.away_since
@@ -460,6 +478,9 @@ class PetApp(QObject):
     # --- the ball ------------------------------------------------------------
 
     def throw_ball(self, win: PetWindow):
+        if not win.isVisible():
+            return
+        self.ball_owner = win
         x = win.body.x + win.body.w / 2 - Ball.SIZE / 2
         y = win.body.y + win.body.h * 0.3
         if self.ball is None or not self.ball.alive:
@@ -491,7 +512,22 @@ class PetApp(QObject):
         self.ball.alive = False  # pets playing fetch notice and stop
         self.ball.close()
         self.ball = None
+        self.ball_owner = None
         self.ball_timer.stop()
+
+    def _restack_overlays(self):
+        # X11 bypass windows need occasional restacking, but raising every
+        # frame can cover Qt popups and produces needless compositor work.
+        if (not LINUX or QApplication.activePopupWidget() is not None or QApplication.activeModalWidget() is not None
+                or (self.panel is not None and self.panel.isActiveWindow())):
+            return
+        windows = [self.weather, self.arcade, self.ball, *self.droppings]
+        for win in self.windows:
+            windows.extend((win.food, win, win.effects))
+        windows.append(self.laser)
+        for window in windows:
+            if window is not None and window.isVisible():
+                window.raise_()
 
     # --- app-wide menu -------------------------------------------------------
 
@@ -549,12 +585,13 @@ class PetApp(QObject):
     # --- saving --------------------------------------------------------------
 
     def save(self):
+        owners = {win: i for i, win in enumerate(self.windows)}
         save.save({
             "saved_at": time.time(),
             "settings": {"sounds": self.sounds.enabled, "breaks": self.breaks_on,
                          "break_minutes": self.break_minutes, "weather": self.weather_kind},
             "achievements": self.achievements.to_dict(),
-            "droppings": [[pile.x() + Droppings.WIDTH // 2, pile.geometry().center().y()]
+            "droppings": [[pile.x() + Droppings.WIDTH // 2, pile.geometry().center().y(), owners.get(pile.owner)]
                           for pile in self.droppings],
             "pets": [{
                 "species": w.pet.species,

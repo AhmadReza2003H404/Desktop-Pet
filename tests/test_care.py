@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QRect, Qt
+from PySide6.QtCore import QEvent, QRect, Qt
 from PySide6.QtGui import QImage, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu
@@ -20,6 +20,7 @@ from core.physics import Body
 from core.registry import discover
 from ui.app import PetApp
 from ui.menu import SIZES, fill_menu
+from ui.tray import Tray
 
 
 class NutritionTests(unittest.TestCase):
@@ -156,10 +157,19 @@ class QtCareTests(unittest.TestCase):
                 app.open_panel()
                 dragon, dino = app.windows
                 dragon.feed()
+                app.add_droppings(dragon)
+                app.add_droppings(dino)
+                app.throw_ball(dragon)
                 QTest.mouseClick(app.panel.cards[0].visibility, Qt.LeftButton)
                 self.assertFalse(dragon.isVisible())
                 self.assertFalse(dragon.effects.isVisible())
                 self.assertFalse(dragon.food.isVisible())
+                self.assertFalse(dragon.timer.isActive())
+                self.assertIsNone(app.ball)
+                self.assertFalse(app.droppings[0].isVisible())
+                self.assertTrue(app.droppings[1].isVisible())
+                dragon.come_here()
+                self.assertTrue(dragon.hidden)
                 self.assertTrue(dino.isVisible())
                 self.assertEqual(app.panel.cards[0].visibility.text(), "Show pet")
                 app.toggle_hidden()
@@ -167,6 +177,7 @@ class QtCareTests(unittest.TestCase):
                 app.show_all()
                 self.assertTrue(dino.isVisible())
                 self.assertFalse(dragon.isVisible())
+                self.assertFalse(app.droppings[0].isVisible())
                 self.assertEqual(len(save.load()["pets"]), 2)
                 self.assertTrue(save.load()["pets"][0]["hidden"])
                 self.close_pet_app(app)
@@ -177,9 +188,13 @@ class QtCareTests(unittest.TestCase):
                     self.assertTrue(dragon.hidden)
                     self.assertEqual(dragon.pet.variant, "midnight")
                     self.assertTrue(dino.isVisible())
+                    self.assertIs(restored.droppings[0].owner, dragon)
+                    self.assertFalse(restored.droppings[0].isVisible())
                     restored.open_panel()
                     QTest.mouseClick(restored.panel.cards[0].visibility, Qt.LeftButton)
                     self.assertTrue(dragon.isVisible())
+                    self.assertTrue(dragon.timer.isActive())
+                    self.assertTrue(restored.droppings[0].isVisible())
                     self.assertFalse(save.load()["pets"][0]["hidden"])
                     menu = QMenu()
                     fill_menu(menu, dragon, restored)
@@ -193,6 +208,7 @@ class QtCareTests(unittest.TestCase):
                 try:
                     self.assertTrue(all_hidden.panel.isVisible())
                     self.assertFalse(any(win.isVisible() for win in all_hidden.windows))
+                    self.assertFalse(any(pile.isVisible() for pile in all_hidden.droppings))
                 finally:
                     self.close_pet_app(all_hidden)
 
@@ -202,6 +218,8 @@ class QtCareTests(unittest.TestCase):
         self.qt.aboutToQuit.disconnect(app.save)
         for win in app.windows:
             win.close_all()
+        for pile in app.droppings:
+            pile.close()
         if app.panel:
             app.panel.close()
 
@@ -221,9 +239,69 @@ class QtCareTests(unittest.TestCase):
     def test_feed_with_laser_and_restore_and_clean_pile(self):
         with tempfile.TemporaryDirectory() as temp:
             config = Path(temp)
-            with (patch.object(save, "CONFIG_DIR", config), patch.object(save, "STATE_FILE", config / "state.json"),
-                  patch("ui.pet_window.LINUX", False), patch("ui.food.LINUX", False)):
+            with patch.object(save, "CONFIG_DIR", config), patch.object(save, "STATE_FILE", config / "state.json"):
                 self.exercise_care()
+
+    def test_change_pet_from_menu_and_panel_without_restarting_it(self):
+        with patch.object(save, "load", return_value={"settings": {"sounds": False}}), patch.object(save, "save"):
+            app = PetApp(self.registry, "cat")
+            try:
+                win = app.windows[0]
+                area = win._area()
+                win.body.y = win.body.floor(area)
+                win._sync_position()
+                QTest.mouseClick(win, Qt.RightButton)
+                self.assertIsNotNone(win.menu)
+                self.assertTrue(win.menu.isVisible())
+                win.menu.close()
+                self.assertIsNone(win.menu)
+                brain = win.brain
+                brain.set_state(State.SLEEP, 60)
+                menu = QMenu()
+                fill_menu(menu, win, app)
+                change = next(a.menu() for a in menu.actions() if a.text() == "Change pet")
+                self.assertFalse(change.actions())
+                change.aboutToShow.emit()
+                dragon = next(a.menu() for a in change.actions() if a.text() == "Dragon")
+                self.assertFalse(dragon.actions())
+                dragon.aboutToShow.emit()
+                next(a for a in dragon.actions() if a.text() == "Midnight").trigger()
+                self.assertEqual(win.pet.variant, "midnight")
+                self.assertIs(win.brain, brain)
+                self.assertEqual(brain.state, State.SLEEP)
+                self.assertEqual(win.body.y, win.body.floor(area))
+
+                app.open_panel()
+                card = app.panel.cards[0]
+                app.open_panel()
+                self.assertIs(app.panel.cards[0], card)
+                card.size.setCurrentText("Large")
+                card.size.activated.emit(card.size.currentIndex())
+                self.assertEqual(win.size_name, "Large")
+                self.assertEqual(brain.state, State.SLEEP)
+                self.assertEqual(win.body.y, win.body.floor(area))
+                card.species.setCurrentIndex(card.species.findData("duck"))
+                card.species.activated.emit(card.species.currentIndex())
+                self.assertEqual(win.pet.species, "duck")
+                self.assertEqual(card.variant.currentData(), win.pet.variant)
+            finally:
+                self.close_pet_app(app)
+
+    def test_reopening_tray_menu_releases_old_submenus(self):
+        with patch.object(save, "load", return_value={"settings": {"sounds": False}}), patch.object(save, "save"):
+            app = PetApp(self.registry, "cat")
+            tray = Tray(app)
+            try:
+                app.add_pet(self.registry["duck"])
+                counts = []
+                for _ in range(5):
+                    tray._rebuild()
+                    self.qt.sendPostedEvents(None, QEvent.DeferredDelete)
+                    counts.append(len(tray.menu.findChildren(QMenu)))
+                self.assertEqual(counts, [counts[0]] * len(counts))
+            finally:
+                tray.menu.close()
+                self.close_pet_app(app)
 
     def exercise_care(self):
         app = PetApp(self.registry, "sea_star")

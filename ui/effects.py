@@ -50,7 +50,8 @@ class Effects(QWidget):
 
     @property
     def busy(self) -> bool:
-        return bool(self.hearts or self.bubble or self.confetti or self.notes or self.craving or self.cloud_left > 0)
+        return bool(self.hearts or self.bubble or self.confetti or self.notes
+                    or self.craving or self.cloud_left > 0 or self.drops)
 
     def heart(self, count: int = 1):
         for _ in range(count):
@@ -88,7 +89,10 @@ class Effects(QWidget):
 
     def place(self, pet: QRect):
         """The bottom-centre of this window sits on the pet's head."""
-        self.move(pet.center().x() - self.W // 2, pet.top() + int(pet.height() * 0.2) - self.H + 8)
+        x = pet.center().x() - self.W // 2
+        y = pet.top() + int(pet.height() * 0.2) - self.H + 8
+        if (self.x(), self.y()) != (x, y):
+            self.move(x, y)
 
     def step(self, dt: float):
         self.age += dt

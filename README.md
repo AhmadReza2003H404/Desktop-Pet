@@ -57,7 +57,8 @@ your computer. Works on **Linux** and **Windows**.
   ![Hats](docs/hats.png)
 - **Pet House:** a control panel for every pet, with live previews, stats, names, looks,
   hats and settings. Click the tray icon to open it. Use **Hide pet** to put one pet away
-  and **Show pet** to bring it back. Each pet's visibility is saved between runs.
+  and **Show pet** to bring it back. Hiding also takes its bowl, effects and droppings
+  off the desktop and puts away the ball if it threw it. Visibility is saved between runs.
 
   ![Pet House](docs/pet-house.png)
 - **Life events:** pets nap when you're away from the computer and welcome you back.

@@ -1,6 +1,7 @@
 """Small clickable floor markers left after a pet digests a meal."""
 
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QPointF, QRect, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath
@@ -8,11 +9,15 @@ from PySide6.QtWidgets import QWidget
 
 from render import rig
 
+if TYPE_CHECKING:
+    from ui.pet_window import PetWindow
+
 
 class Droppings(QWidget):
     WIDTH, HEIGHT = 38, 29
 
-    def __init__(self, x: int, area: QRect, clean: Callable[["Droppings"], None]):
+    def __init__(self, x: int, area: QRect, clean: Callable[["Droppings"], None],
+                 owner: "PetWindow | None" = None):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
                          | Qt.Tool | Qt.X11BypassWindowManagerHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -22,6 +27,7 @@ class Droppings(QWidget):
         self.setToolTip("Click to clean up")
         self.setFixedSize(self.WIDTH, self.HEIGHT)
         self.clean = clean
+        self.owner = owner
         self.place(x, area)
 
     def place(self, x: int, area: QRect):

@@ -7,7 +7,6 @@ from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QPainter, QRadialGradient
 from PySide6.QtWidgets import QWidget
 
-from core.paths import LINUX
 
 
 class Laser(QWidget):
@@ -38,8 +37,6 @@ class Laser(QWidget):
     def _follow(self):
         pos = QCursor.pos()
         self.move(pos.x() - self.SIZE // 2, pos.y() - self.SIZE // 2)
-        if LINUX:  # X11 bypass windows need a nudge; Windows keeps "on top" windows on top
-            self.raise_()
         self.update()
 
     def paintEvent(self, _):

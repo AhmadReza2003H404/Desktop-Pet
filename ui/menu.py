@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QActionGroup
@@ -25,6 +26,17 @@ def stats_line(win: PetWindow) -> str:
     return f"🍖 {n.fullness:.0f}%   ⚡ {n.energy:.0f}%   ❤ {n.happiness:.0f}%   ·   {n.body_label}"
 
 
+def add_lazy_menu(parent: QMenu, title: str, build: Callable[[QMenu], None]) -> QMenu:
+    menu = parent.addMenu(title)
+
+    def populate():
+        menu.aboutToShow.disconnect(populate)
+        build(menu)
+
+    menu.aboutToShow.connect(populate)
+    return menu
+
+
 def fill_menu(menu: QMenu, win: PetWindow, app: PetApp):
     """Everything about one pet."""
     header = menu.addAction(f"{win.pet_name} the {win.pet.name}  ·  Lv {win.level}")
@@ -35,7 +47,7 @@ def fill_menu(menu: QMenu, win: PetWindow, app: PetApp):
     menu.addAction("Pet", win.pet_it)
     feed = menu.addAction("Feed", win.feed)
     feed.setEnabled(win.food is None)
-    menu.addAction("Play ball", win.play_ball)
+    menu.addAction("Play ball", win.play_ball).setEnabled(win.isVisible())
     if app.ball is not None:
         menu.addAction("Put the ball away", app.remove_ball)
     menu.addAction("Do a trick!", win.trick)
@@ -43,7 +55,7 @@ def fill_menu(menu: QMenu, win: PetWindow, app: PetApp):
     for name in dict.fromkeys(win.pet.specials + ["dance"]):
         if name in TRICKS:
             tricks.addAction(TRICKS[name], lambda n=name: win.do_trick(n))
-    menu.addAction("Come here!", win.come_here)
+    menu.addAction("Come here!", win.come_here).setEnabled(win.isVisible())
     menu.addAction("📸 Take a photo", win.take_photo)
     if win.hidden:
         menu.addAction("Show this pet", lambda: app.set_pet_hidden(win, False))
@@ -68,14 +80,11 @@ def fill_menu(menu: QMenu, win: PetWindow, app: PetApp):
 
     menu.addAction("Rename…", lambda: _rename(win))
 
-    change = menu.addMenu("Change pet")
-    for cls in app.registry.values():
-        sub = change.addMenu(cls.name)
-        for variant in cls.variants:
-            action = sub.addAction(variant.replace("_", " ").capitalize(),
-                                   lambda c=cls, v=variant: win.set_pet(c(v, SIZES[win.size_name])))
-            action.setCheckable(True)
-            action.setChecked(type(win.pet) is cls and win.pet.variant == variant)
+    def fill_looks(change: QMenu):
+        for cls in app.registry.values():
+            add_lazy_menu(change, cls.name, lambda sub, c=cls: _fill_variants(sub, win, c))
+
+    add_lazy_menu(menu, "Change pet", fill_looks)
 
     hats = menu.addMenu("Hat")
     group = QActionGroup(hats)
@@ -105,6 +114,13 @@ def _rename(win: PetWindow):
         win.app.pet_changed(win)
 
 
+def _fill_variants(menu, win, cls):
+    for variant in cls.variants:
+        action = menu.addAction(variant.replace("_", " ").capitalize(),
+                                lambda v=variant: win.change_look(cls, v, win.size_name))
+        action.setCheckable(True)
+        action.setChecked(type(win.pet) is cls and win.pet.variant == variant)
+
+
 def _resize(win: PetWindow, size: str):
-    win.size_name = size
-    win.set_pet(type(win.pet)(win.pet.variant, SIZES[size]))
+    win.change_look(type(win.pet), win.pet.variant, size)

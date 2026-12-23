@@ -8,7 +8,6 @@ from PySide6.QtCore import QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath
 from PySide6.QtWidgets import QMenu, QWidget
 
-from core.paths import LINUX
 from core.physics import Body
 from render import rig
 
@@ -29,6 +28,7 @@ class Ball(QWidget):
         self.setFixedSize(self.SIZE, self.SIZE)
         self.setCursor(Qt.OpenHandCursor)
         self.body = Body(x=x, y=y, w=self.SIZE, h=self.SIZE, bounce=0.72, min_bounce=140, friction=0.6)
+        self.move(round(x), round(y))
         self.angle = 0.0
         self.life = LIFETIME
         self.alive = True
@@ -61,9 +61,9 @@ class Ball(QWidget):
         if not self.dragging:
             self.body.step(dt, area)
             self.angle += self.body.vx * dt * 3
-            self.move(round(self.body.x), round(self.body.y))
-        if LINUX:  # X11 bypass windows need a nudge; Windows keeps "on top" windows on top
-            self.raise_()
+            x, y = round(self.body.x), round(self.body.y)
+            if (self.x(), self.y()) != (x, y):
+                self.move(x, y)
         self.update()
 
     def paintEvent(self, _):

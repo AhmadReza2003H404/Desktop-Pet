@@ -108,36 +108,28 @@ def _write(path: Path, samples):
         w.writeframes(b"".join(struct.pack("<h", int(s / peak * 0.8 * 32767)) for s in samples))
 
 
-def ensure_files() -> Path:
-    folder = CACHE / f"v{VERSION}"
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, recipe in RECIPES.items():
-        path = folder / f"{name}.wav"
-        if not path.exists():
-            _write(path, recipe())
-    return folder
-
-
 class Sounds:
     def __init__(self, enabled: bool = True, volume: float = 0.35):
         self.enabled = enabled
         self.volume = volume
         self.effects: dict = {}
-        self.folder: Path | None = None
+        self.folder = CACHE / f"v{VERSION}"
 
     def play(self, name: str, volume: float = 1.0):
         if not self.enabled or not name or QSoundEffect is None or name not in RECIPES:
             return
-        if self.folder is None:
+        effect = self.effects.get(name)
+        if effect is None:
+            path = self.folder / f"{name}.wav"
             try:
-                self.folder = ensure_files()
+                if not path.exists():
+                    self.folder.mkdir(parents=True, exist_ok=True)
+                    _write(path, RECIPES[name]())
             except OSError:
                 self.enabled = False
                 return
-        effect = self.effects.get(name)
-        if effect is None:
             effect = QSoundEffect()
-            effect.setSource(QUrl.fromLocalFile(str(self.folder / f"{name}.wav")))
+            effect.setSource(QUrl.fromLocalFile(str(path)))
             self.effects[name] = effect
         effect.setVolume(self.volume * volume)
         effect.play()

@@ -68,6 +68,7 @@ class PetCard(QFrame):
         self.setObjectName("card")
         self.win, self.app = win, app
         self.shown_level = -1
+        self.shown_species = None
 
         self.preview = PetPreview(win)
         self.preview.setToolTip("Click to pet")
@@ -103,10 +104,11 @@ class PetCard(QFrame):
 
         self.feed = QPushButton("🍖 Feed")
         self.feed.clicked.connect(win.feed)
+        self.ball_button = QPushButton("⚽ Ball")
+        self.come_button = QPushButton("📍 Come here")
         buttons = [self.feed]
-        for text, slot in (("⚽ Ball", win.play_ball), ("✨ Trick", win.trick), ("📍 Come here", win.come_here),
-                           ("📸 Photo", win.take_photo)):
-            button = QPushButton(text)
+        for button, slot in ((self.ball_button, win.play_ball), (QPushButton("✨ Trick"), win.trick),
+                             (self.come_button, win.come_here), (QPushButton("📸 Photo"), win.take_photo)):
             button.clicked.connect(slot)
             buttons.append(button)
         self.remove = QPushButton("👋 Goodbye")
@@ -147,12 +149,18 @@ class PetCard(QFrame):
         """Point the combo boxes at the pet's current species, variant, size and hat."""
         pet = self.win.pet
         self.species.setCurrentIndex(self.species.findData(pet.species))
-        self.variant.clear()
-        for v in pet.variants:
-            self.variant.addItem(v.replace("_", " ").capitalize(), v)
+        if self.shown_species != pet.species:
+            self.shown_species = pet.species
+            self.variant.clear()
+            for v in pet.variants:
+                self.variant.addItem(v.replace("_", " ").capitalize(), v)
         self.variant.setCurrentIndex(self.variant.findData(pet.variant))
         self.size.setCurrentText(self.win.size_name)
-        self._fill_hats()
+        if self.shown_level != self.win.level:
+            self._fill_hats()
+        else:
+            self.hat.setCurrentIndex(max(0, self.hat.findData(self.win.hat)))
+        self.preview.update()
 
     def _fill_hats(self):
         self.hat.clear()
@@ -174,6 +182,8 @@ class PetCard(QFrame):
         for key, bar in self.bars.items():
             bar.setValue(round(getattr(win.needs, key)))
         self.feed.setEnabled(win.food is None)
+        self.ball_button.setEnabled(win.isVisible())
+        self.come_button.setEnabled(win.isVisible())
         self.body_condition.setText(win.needs.body_label)
         self.days.setText(self._days_text())
         self.remove.setVisible(len(self.app.windows) > 1)
@@ -181,7 +191,8 @@ class PetCard(QFrame):
             self._fill_hats()
         if not self.name.hasFocus() and self.name.text() != win.pet_name:
             self.name.setText(win.pet_name)
-        self.preview.update()
+        if not self.preview.visibleRegion().isEmpty():
+            self.preview.update()
 
     def _days_text(self) -> str:
         win = self.win
@@ -203,21 +214,19 @@ class PetCard(QFrame):
 
     def _species_changed(self):
         cls = self.app.registry[self.species.currentData()]
-        self.variant.clear()
-        for v in cls.variants:
-            self.variant.addItem(v.replace("_", " ").capitalize(), v)
-        self._apply_look()
+        variant = self.win.pet.variant if cls is type(self.win.pet) else cls.variants[0]
+        self.win.change_look(cls, variant, self.size.currentText())
 
     def _apply_look(self):
         cls = self.app.registry[self.species.currentData()]
-        self.win.size_name = self.size.currentText()
-        self.win.set_pet(cls(self.variant.currentData(), SIZES[self.win.size_name]))
+        self.win.change_look(cls, self.variant.currentData(), self.size.currentText())
 
 
 class PetHouse(QWidget):
     def __init__(self, app: PetApp):
         super().__init__()
         self.app = app
+        self.next_system_check = 0.0
         self.setWindowTitle("Pet House")
         self.setStyleSheet(STYLE)
         self.resize(QSize(720, 640))
@@ -301,13 +310,15 @@ class PetHouse(QWidget):
 
     def rebuild(self):
         """Pets were added or removed: one card each."""
-        for card in self.cards:
+        existing = {card.win: card for card in self.cards}
+        self.cards = [existing.pop(win, None) or PetCard(win, self.app) for win in self.app.windows]
+        for card in existing.values():
             self.list.removeWidget(card)
             card.hide()
             card.deleteLater()
-        self.cards = [PetCard(win, self.app) for win in self.app.windows]
         for i, card in enumerate(self.cards):
-            self.list.insertWidget(i, card)
+            if self.list.indexOf(card) == -1:
+                self.list.insertWidget(i, card)
         self.refresh()
 
     def pet_changed(self, win: PetWindow):
@@ -319,8 +330,7 @@ class PetHouse(QWidget):
         for card in self.cards:
             card.refresh()
         app = self.app
-        for box, value in ((self.sounds, app.sounds.enabled), (self.login, system.autostart_enabled()),
-                           (self.breaks, app.breaks_on)):
+        for box, value in ((self.sounds, app.sounds.enabled), (self.breaks, app.breaks_on)):
             box.blockSignals(True)
             box.setChecked(value)
             box.blockSignals(False)
@@ -335,12 +345,22 @@ class PetHouse(QWidget):
         self.laser.setChecked(app.laser is not None)
         self.arcade.setChecked(app.arcade is not None)
         self.group.setVisible(len(app.windows) > 1)
-        self.launcher.setVisible(not system.launcher_installed())
+        now = time.monotonic()
+        if now >= self.next_system_check:
+            self.next_system_check = now + 1
+            self.login.blockSignals(True)
+            self.login.setChecked(system.autostart_enabled())
+            self.login.blockSignals(False)
+            self.launcher.setVisible(not system.launcher_installed())
         self.desktop_visibility.setText("Show desktop pets" if app.pets_hidden else "Hide desktop pets")
         if app.windows:
-            self.setWindowIcon(pet_icon(app.windows[0].pet))
+            icon = pet_icon(app.windows[0].pet)
+            if self.windowIcon().cacheKey() != icon.cacheKey():
+                self.setWindowIcon(icon)
 
     def showEvent(self, e):
+        self.next_system_check = 0
+        self.refresh()
         self.timer.start(100)  # ~10 fps is plenty for the previews and bars
         super().showEvent(e)
 
