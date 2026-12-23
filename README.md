@@ -4,13 +4,14 @@ Funny little cartoon pets that live on top of your desktop. They walk around, na
 do tricks, chase your mouse, beg for food, and get excited when you come back to
 your computer. Works on **Linux** and **Windows**.
 
-![Every animal and look](docs/gallery.png)
+![Desktop Pets gallery](docs/gallery.png)
 
 ## Features
 
-- **11 kinds of pet, 52 looks:** cat and kitten (tabby, gray, black, siamese, tuxedo, calico),
-  dog and puppy (shiba, pug, dalmatian, husky, corgi), panda, polar bear, koala and goat.
-  Everything is drawn in code, with googly eyes that follow your mouse.
+- **19 kinds of pet, 77 looks:** cats, kittens, dogs, puppies, pandas, polar bears, koalas,
+  goats, dragons, sea stars, parrots, ducks, owls, T. rex, triceratops, stegosaurus and pixel pets.
+  Dragons and birds can fly, sea stars can spin, and the dinosaurs can do a stomp routine.
+  Choose the **Midnight** look for a black dragon.
 - **👾 Retro pixel pets:** three 8-bit arcade-style friends, each with its own tricks.
   - **Pixel Ghost:** floats instead of walking. It turns see-through and glides across the
     screen, drifts up to haunt it, and sneaks up on the other pets to shout *BOO!*
@@ -23,7 +24,7 @@ your computer. Works on **Linux** and **Windows**.
   stars drop in now and then. When the 60-second clock runs out, the top scorer wins.
 - **🌦 Weather:** snow, rain, autumn leaves, cherry blossoms or fireflies drift over your
   desktop. *Auto* picks the weather from the season. Clicks pass straight through.
-- **🏆 Achievements:** 20 goals to unlock, from "Hello, friend" to "High score" and "Liftoff".
+- **🏆 Achievements:** 22 goals to unlock, including "First flight" and "Clean sweep".
   Find them in the right-click menu.
 - **😢 Moods you can see:** a hungry pet sits up and begs with big pleading eyes. Its tummy
   rumbles and a thought bubble shows the food it's dreaming of. An unhappy pet turns its back,
@@ -36,7 +37,12 @@ your computer. Works on **Linux** and **Windows**.
   fling to throw, double-click to make them jump.
 - **Care:** food, energy and happiness go down over time. Feed them (each animal has a
   favourite food), let them nap, and give them attention. Their faces show when they're
-  hungry, tired or sad. Nothing ever dies.
+  hungry, tired or sad. Extra meals make pets rounder, prolonged hunger makes them skinny,
+  and regular meals help them return to their usual shape. Pet House shows their current
+  condition and lets you feed everyone. Pets never die.
+- **Clean up:** about 30 seconds after a meal, an animal can leave droppings when it is
+  awake and on the ground. Click a pile to pick it up, or use **Clean up** in Pet House.
+  The ghost and robot skip this part of mealtime.
 - **Tricks:** zoomies, pouncing at your cursor, chasing their tail, rolling (panda),
   pronking and head-butting the screen (goat), belly sliding (polar bear), and climbing
   the screen edge to nap (koala).
@@ -49,7 +55,8 @@ your computer. Works on **Linux** and **Windows**.
 
   ![Hats](docs/hats.png)
 - **Pet House:** a control panel for every pet, with live previews, stats, names, looks,
-  hats and settings. Click the tray icon to open it.
+  hats and settings. Click the tray icon to open it. Use **Hide pet** to put one pet away
+  and **Show pet** to bring it back. Each pet's visibility is saved between runs.
 
   ![Pet House](docs/pet-house.png)
 - **Life events:** pets nap when you're away from the computer and welcome you back.
@@ -181,7 +188,9 @@ py -3 -m venv .venv
 | Double-click it | It jumps |
 | Right-click it | The pet menu: feed, play ball, tricks, dance, sit, sleep in a corner, follow your mouse, hats, rename, change animal, size, photos, Dot Dash, weather, achievements… |
 | Click the tray icon | Opens **Pet House** |
+| Pick **Hide this pet** in a pet's menu | Hides that pet from the desktop. Bring it back with **Show pet** in Pet House. |
 | Double-click the ball | Puts the ball away |
+| Click a pile of droppings | Cleans up the pile |
 
 From the command line:
 

@@ -91,6 +91,7 @@ class Quadruped(Pet):
                 State.SIT: self.pose_sit,
                 State.HAPPY: self.pose_sit,
                 State.SLEEP: self.pose_sleep,
+                State.POOP: self.pose_sit,
                 State.DRAGGED: self.pose_dangle,
             }.get(v.state, self.pose_stand)
             drawn = v
@@ -157,6 +158,7 @@ class Quadruped(Pet):
             p.translate(0, -abs(swing) * 2.5)
         cy = -(self.leg_len * self.leg_k() + ry - 5)
         hip = cy + ry * 0.3
+        leg_rx = rx * v.condition_scale(0.21, 0)
 
         def leg(x, phase, shade=0):
             dx = math.sin(v.walk_phase + phase) * 6 if walking else 0
@@ -166,13 +168,13 @@ class Quadruped(Pet):
             self.leg(p, QPointF(x, hip), QPointF(x + dx, -5 - lift), shade)
 
         # far side first, darker
-        leg(-rx * 0.72, math.pi, 30)
-        leg(rx * 0.42, 0, 30)
-        self.tail(p, v, "stand", QPointF(-rx * 0.85, cy - ry * 0.25))
-        body = rig.ellipse_path(QPointF(0, cy), rx, ry * breathe)
+        leg(-leg_rx * 0.72, math.pi, 30)
+        leg(leg_rx * 0.42, 0, 30)
+        self.tail(p, v, "stand", QPointF(-leg_rx * 0.85, cy - ry * 0.25))
+        body = self.torso(v, QPointF(0, cy), rx, ry * breathe)
         rig.fill_part(p, body, self.color("body"), self.markings("body"))
-        leg(-rx * 0.5, 0)
-        leg(rx * 0.62, math.pi)
+        leg(-leg_rx * 0.5, 0)
+        leg(leg_rx * 0.62, math.pi)
 
         r = self.head_r * hk
         if eating:  # face down in the bowl, bobbing as it chews
@@ -192,11 +194,11 @@ class Quadruped(Pet):
             p.rotate(math.sin(v.t * 16) * 2.5)
 
         self.leg(p, QPointF(rx * 0.32, -ry * 1.4), QPointF(rx * 0.32, -5), 30)
-        haunch = rig.ellipse_path(QPointF(-rx * 0.38, -ry * 0.75), rx * 0.62, ry * 0.8)
+        haunch = self.torso(v, QPointF(-rx * 0.38, -ry * 0.75), rx * 0.62, ry * 0.8)
         rig.fill_part(p, haunch, self.color("body"), self.markings("body"), 15)
         self.tail(p, v, "sit_behind", QPointF(-rx * 0.85, -ry * 0.6))
         bcy, bry = -ry * 1.55, ry * 1.45 * breathe
-        body = rig.ellipse_path(QPointF(0, bcy), rx * 0.62, bry)
+        body = self.torso(v, QPointF(0, bcy), rx * 0.62, bry)
         rig.fill_part(p, body, self.color("body"), self.markings("chest"))
         self.leg(p, QPointF(rx * 0.12, -ry * 1.3), QPointF(rx * 0.12, -5))
         self.tail(p, v, "sit", QPointF(-rx * 0.85, -6))
@@ -211,7 +213,7 @@ class Quadruped(Pet):
         rx, ry = self.body_rx * bk, self.body_ry * bk
         breathe = 1 + 0.05 * math.sin(v.t * 1.3)  # slow, deep breaths
 
-        body = rig.ellipse_path(QPointF(-4, -ry * 0.92 * breathe), rx * 1.12, ry * 0.92 * breathe)
+        body = self.torso(v, QPointF(-4, -ry * 0.92 * breathe), rx * 1.12, ry * 0.92 * breathe)
         rig.fill_part(p, body, self.color("body"), self.markings("body"))
         self.tail(p, v, "sleep", QPointF(-rx * 1.0, -9))
 
@@ -239,7 +241,7 @@ class Quadruped(Pet):
         for side in (-1, 1):
             self.leg(p, QPointF(side * 8 * bk, bottom - 10),
                      QPointF(side * (10 + flail * side * 4) * bk, bottom + 6 - abs(flail) * 2))
-        body = rig.ellipse_path(QPointF(0, bcy), brx, bry)
+        body = self.torso(v, QPointF(0, bcy), brx, bry)
         rig.fill_part(p, body, self.color("body"), self.markings("chest"))
         for side in (-1, 1):
             wave = math.sin(v.walk_phase + side) * 6
@@ -262,7 +264,7 @@ class Quadruped(Pet):
             paw = rig.ellipse_path(QPointF(math.cos(a) * radius, math.sin(a) * radius), 6 * bk, 5 * bk)
             rig.fill_part(p, paw, self.color("leg"), self.markings("paw"))
         self.tail(p, v, "sit_behind", QPointF(-radius * 0.9, radius * 0.3))
-        rig.fill_part(p, rig.ellipse_path(QPointF(0, 0), radius, radius), self.color("body"), self.markings("body"))
+        rig.fill_part(p, self.torso(v, QPointF(0, 0), radius, radius), self.color("body"), self.markings("body"))
         r = (self.head_r - 6) * hk
         c = QPointF(radius * 0.35, -radius * 0.15)
         self.head(p, c, r, v, look, eyes="sleep", mouth="w")
@@ -274,7 +276,7 @@ class Quadruped(Pet):
         rx, ry = self.body_rx * bk, self.body_ry * bk
         self.leg(p, QPointF(-rx * 0.6, -ry * 0.5), QPointF(-rx * 1.3, -5), 30)
         self.leg(p, QPointF(rx * 0.4, -ry * 0.6), QPointF(rx * 1.15, -7), 30)
-        body = rig.ellipse_path(QPointF(-2, -ry * 0.8), rx * 1.1, ry * 0.8)
+        body = self.torso(v, QPointF(-2, -ry * 0.8), rx * 1.1, ry * 0.8)
         rig.fill_part(p, body, self.color("body"), self.markings("body"))
         self.leg(p, QPointF(-rx * 0.5, -ry * 0.4), QPointF(-rx * 1.2, -4))
         self.leg(p, QPointF(rx * 0.5, -ry * 0.5), QPointF(rx * 1.25, -5))
@@ -294,7 +296,7 @@ class Quadruped(Pet):
         self.leg(p, QPointF(rx * 0.1, bcy - bry * 0.3), QPointF(rx * 0.95, bcy - bry * 0.8 - climb), 30)
         self.leg(p, QPointF(0, bcy + bry * 0.6), QPointF(rx * 0.9, bcy + bry * 0.6 + climb), 30)
         self.tail(p, v, "sit_behind", QPointF(-rx * 0.55, bcy + bry * 0.7))
-        body = rig.ellipse_path(QPointF(0, bcy), rx * 0.62, bry)
+        body = self.torso(v, QPointF(0, bcy), rx * 0.62, bry)
         rig.fill_part(p, body, self.color("body"), self.markings("chest"))
         self.leg(p, QPointF(-rx * 0.05, bcy + bry * 0.5), QPointF(rx * 0.85, bcy + bry * 0.35 - climb))
         r = self.head_r * hk
@@ -304,6 +306,11 @@ class Quadruped(Pet):
         return c + QPointF(0, -r)
 
     # --- parts ---------------------------------------------------------------
+
+    @staticmethod
+    def torso(v: PetView, center: QPointF, rx: float, ry: float) -> QPainterPath:
+        return rig.ellipse_path(center, rx * v.condition_scale(0.4, 0.23),
+                                ry * v.condition_scale(0.31, 0.2))
 
     def leg(self, p: QPainter, top: QPointF, foot: QPointF, shade: int = 0):
         shape = rig.thick_line(rig.line_path(top, foot), self.leg_w * self.body_k)

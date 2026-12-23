@@ -23,6 +23,7 @@ class Food(QWidget):
         )
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WA_DeleteOnClose)
         self.setFixedSize(self.W, self.H)
         self.kind = kind
         self.bites = 0
@@ -35,10 +36,17 @@ class Food(QWidget):
         return self.body.x + self.W / 2
 
     def step(self, dt: float, area: QRect):
-        if not self.landed:
+        if self.landed:
+            # Keep the bowl reachable if the pet moves to another display or
+            # the desktop work area changes while the bowl is on the floor.
+            self.body.x = self.body.clamp_x(area, self.body.x)
+            self.body.y = self.body.floor(area)
+        else:
             self.body.step(dt, area)
             self.landed = self.body.on_ground(area) and self.body.vy == 0
-            self.move(round(self.body.x), round(self.body.y))
+        x, y = round(self.body.x), round(self.body.y)
+        if (self.x(), self.y()) != (x, y):
+            self.move(x, y)
         if LINUX:  # X11 bypass windows need a nudge; Windows keeps "on top" windows on top
             self.raise_()
 

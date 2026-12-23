@@ -41,19 +41,21 @@ class Tray(QSystemTrayIcon):
         if not self.app.windows:
             return
         self.setIcon(pet_icon(self.app.windows[0].pet))
-        self.setToolTip("\n".join(f"{w.pet_name}: {stats_line(w)}" for w in self.app.windows))
+        self.setToolTip("\n".join(f"{w.pet_name}{' (hidden)' if w.hidden else ''}: {stats_line(w)}"
+                                  for w in self.app.windows))
 
     def _rebuild(self):
         self.menu.clear()
         windows = self.app.windows
-        hidden = not any(w.isVisible() for w in windows)
-        self.menu.addAction("Show pets" if hidden else "Hide pets", self.app.toggle_hidden)
+        self.menu.addAction("Show desktop pets" if self.app.pets_hidden else "Hide desktop pets",
+                            self.app.toggle_hidden)
         self.menu.addSeparator()
         if len(windows) == 1:
             fill_menu(self.menu, windows[0], self.app)
         else:
             for win in windows:
-                fill_menu(self.menu.addMenu(f"{win.pet_name} the {win.pet.name}"), win, self.app)
+                suffix = " (hidden)" if win.hidden else ""
+                fill_menu(self.menu.addMenu(f"{win.pet_name} the {win.pet.name}{suffix}"), win, self.app)
         self.menu.addSeparator()
         self.app.fill_app_menu(self.menu)
         self.refresh()

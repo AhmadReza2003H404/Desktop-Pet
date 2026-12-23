@@ -453,6 +453,72 @@ class Rocket(Special):
         return True
 
 
+class WingFlight(Special):
+    """Flap into a short arc and land feet first."""
+    name = "wing_flight"
+    pose = "flight"
+    duration = 2.4
+
+    @classmethod
+    def possible(cls, brain, body, area, cursor_x):
+        return body.on_ground(area)
+
+    def __init__(self, brain, body, area, cursor_x, **kwargs):
+        super().__init__(brain, body, area, cursor_x)
+        lo, hi = self.edges(body, area)
+        direction = 1 if hi - body.x >= body.x - lo else -1
+        self.start = body.x
+        self.target = body.clamp_x(area, body.x + direction * 230)
+        brain.facing = direction
+        brain.events.append("flight")
+        body.vx = body.vy = 0.0
+
+    def update(self, dt, body, area, cursor_x):
+        self.t += dt
+        progress = min(1.0, self.t / self.duration)
+        floor = body.floor(area)
+        rise = min(130.0, (floor - area.top()) * 0.65)
+        body.x = body.clamp_x(area, self.start + (self.target - self.start) * progress)
+        body.y = floor if progress == 1 else floor - rise * math.sin(math.pi * progress)
+        return progress == 1
+
+
+class StarSpin(Special):
+    name = "star_spin"
+    pose = "star_spin"
+
+    def update(self, dt, body, area, cursor_x):
+        body.step(dt, area)
+        self.t += dt
+        self.value = min(720.0, 360 * self.t)
+        return self.value == 720
+
+
+class DinoStomp(Special):
+    name = "dino_stomp"
+    pose = "stomp"
+
+    def __init__(self, brain, body, area, cursor_x, **kwargs):
+        super().__init__(brain, body, area, cursor_x)
+        lo, hi = self.edges(body, area)
+        direction = 1 if hi - body.x >= body.x - lo else -1
+        self.target = body.clamp_x(area, body.x + direction * 105)
+        self.beats = 0
+
+    def update(self, dt, body, area, cursor_x):
+        body.step(dt, area)
+        self.t += dt
+        target = body.clamp_x(area, self.target)
+        self.run_to(body, target, 64, dt)
+        self.brain.walk_phase = self.t * math.pi / 0.56
+        beat = int(self.t / 0.56)
+        if beat > self.beats:
+            self.beats = beat
+            self.brain.squash = 0.16
+            self.brain.events.append("stomp")
+        return beat >= 3
+
+
 class Beg(Special):
     """Hungry: sit up with big pleading eyes, bounce, and stare at you until fed."""
     name = "beg"
@@ -516,7 +582,8 @@ class Dots(Special):
 
 SPECIALS: dict[str, type[Special]] = {
     cls.name: cls for cls in (Zoomies, Pounce, TailChase, Roll, Pronk, Headbutt, BellySlide, Cling, Chase, Flee,
-                              Fetch, Laser, Dance, Phase, Haunt, Rocket, Beg, Sulk, Dots)
+                              Fetch, Laser, Dance, Phase, Haunt, Rocket, WingFlight, StarSpin, DinoStomp,
+                              Beg, Sulk, Dots)
 }
 
 # tricks a pet can be asked to do from the menu (the rest are games and reactions)
@@ -524,4 +591,5 @@ TRICKS = {
     "zoomies": "Zoomies", "pounce": "Pounce", "tail_chase": "Chase tail", "roll": "Roll",
     "pronk": "Pronk", "headbutt": "Headbutt", "belly_slide": "Belly slide", "cling": "Climb the edge",
     "dance": "Dance", "phase": "Phase", "haunt": "Haunt", "rocket": "Rocket jump",
+    "wing_flight": "Take flight", "star_spin": "Star spin", "dino_stomp": "Dino stomp",
 }

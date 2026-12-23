@@ -51,6 +51,7 @@ LEGS = [
 
 
 class Robot(PixelPet):
+    leaves_droppings = False
     species = "robot"
     name = "Pixel Robot"
     palettes = PALETTES

@@ -1,6 +1,7 @@
-"""Fullness, energy and happiness. They drift down over time; nothing ever dies."""
+"""Care stats, gradual body condition, and digestion."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass, field
+from math import isfinite
 
 from core.pet import State
 
@@ -9,6 +10,12 @@ ENERGY_DECAY = 100 / (5 * 3600)     # tired after ~5 hours awake
 SLEEP_REGEN = 100 / (8 * 60)        # a full recharge takes an 8 minute nap
 HAPPINESS_DECAY = 100 / (4 * 3600)
 AWAY_FLOOR = 15.0  # being away for days never drops a need below this
+HUNGRY_AT = 30.0
+FULL_AT = 90.0
+LEAN_TIME = 90 * 60
+RECOVERY_TIME = 55 * 60
+DIGESTION_TIME = 30.0
+MAX_PENDING = 8
 
 
 def _clamp(value: float, floor: float = 0.0) -> float:
@@ -20,10 +27,20 @@ class Needs:
     fullness: float = 80.0
     energy: float = 90.0
     happiness: float = 80.0
+    body_condition: float = 0.0  # -1 lean, 0 usual, +1 round
+    digestion: list[float] = field(default_factory=list)
+
+    @property
+    def body_label(self) -> str:
+        if self.body_condition <= -0.3:
+            return "Skinny"
+        if self.body_condition >= 0.3:
+            return "Round"
+        return "Average"
 
     @property
     def hungry(self) -> bool:
-        return self.fullness < 30
+        return self.fullness < HUNGRY_AT
 
     @property
     def tired(self) -> bool:
@@ -34,7 +51,9 @@ class Needs:
         return self.happiness < 30
 
     def tick(self, dt: float, state: State):
-        self.fullness = _clamp(self.fullness - FULLNESS_DECAY * dt)
+        self._use_food(dt)
+        for i, remaining in enumerate(self.digestion):
+            self.digestion[i] = max(0.0, remaining - dt)
         if state == State.SLEEP:
             self.energy = _clamp(self.energy + SLEEP_REGEN * dt)
         else:
@@ -44,21 +63,67 @@ class Needs:
     def catch_up(self, seconds: float):
         """Apply time spent while the app was closed (the pet was awake and alone)."""
         seconds = max(0.0, seconds)
-        self.fullness = _clamp(self.fullness - FULLNESS_DECAY * seconds, min(self.fullness, AWAY_FLOOR))
+        self._use_food(seconds, min(self.fullness, AWAY_FLOOR))
         self.energy = _clamp(self.energy - ENERGY_DECAY * seconds, min(self.energy, AWAY_FLOOR))
         self.happiness = _clamp(self.happiness - HAPPINESS_DECAY * seconds, min(self.happiness, AWAY_FLOOR))
 
-    def fed(self):
-        self.fullness = _clamp(self.fullness + 35)
+    def _use_food(self, seconds: float, floor: float = 0.0):
+        # Split the interval at fullness thresholds so long absences and short
+        # frame updates give the same result.
+        until_normal = max(0.0, (self.fullness - FULL_AT) / FULLNESS_DECAY)
+        until_hungry = max(0.0, (self.fullness - HUNGRY_AT) / FULLNESS_DECAY)
+        normal_time = max(0.0, min(seconds, until_hungry) - until_normal)
+        if self.body_condition >= 0:
+            self.body_condition = max(0.0, self.body_condition - normal_time / RECOVERY_TIME)
+        else:
+            self.body_condition = min(0.0, self.body_condition + normal_time / RECOVERY_TIME)
+        hungry_time = max(0.0, seconds - until_hungry)
+        self.body_condition = max(-1.0, self.body_condition - hungry_time / LEAN_TIME)
+        self.fullness = _clamp(self.fullness - FULLNESS_DECAY * seconds, floor)
+
+    def fed(self, digests: bool = True):
+        meal = self.fullness + 35
+        surplus = max(0.0, meal - 100)
+        self.body_condition = min(1.0, self.body_condition + surplus / 100)
+        if self.body_condition < 0 and self.fullness < FULL_AT:
+            self.body_condition = min(0.0, self.body_condition + 0.22)
+        self.fullness = _clamp(meal)
         self.happiness = _clamp(self.happiness + 8)
+        if digests and len(self.digestion) < MAX_PENDING:
+            self.digestion.append(DIGESTION_TIME)
+
+    def finish_digestion(self) -> bool:
+        if self.digestion and self.digestion[0] <= 0:
+            self.digestion.pop(0)
+            return True
+        return False
 
     def cheer(self, amount: float):
         self.happiness = _clamp(self.happiness + amount)
 
     def to_dict(self) -> dict:
-        return {k: round(v, 2) for k, v in asdict(self).items()}
+        return {
+            "fullness": round(self.fullness, 2),
+            "energy": round(self.energy, 2),
+            "happiness": round(self.happiness, 2),
+            "body_condition": round(self.body_condition, 4),
+            "digestion": [round(seconds, 2) for seconds in self.digestion],
+        }
 
     @classmethod
     def from_dict(cls, data: dict | None) -> "Needs":
-        data = data or {}
-        return cls(**{k: _clamp(float(data[k])) for k in ("fullness", "energy", "happiness") if k in data})
+        if not isinstance(data, dict):
+            return cls()
+        needs = cls()
+        for key in ("fullness", "energy", "happiness", "body_condition"):
+            value = data.get(key)
+            if isinstance(value, (int, float)) and isfinite(value):
+                if key == "body_condition":
+                    needs.body_condition = max(-1.0, min(1.0, value))
+                else:
+                    setattr(needs, key, _clamp(value))
+        digestion = data.get("digestion")
+        if isinstance(digestion, list):
+            needs.digestion = sorted(max(0.0, min(DIGESTION_TIME, v)) for v in digestion[:MAX_PENDING]
+                                     if isinstance(v, (int, float)) and isfinite(v))
+        return needs

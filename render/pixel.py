@@ -121,7 +121,7 @@ class PixelPet(Pet):
         if self.shadow and v.state not in (State.DRAGGED, State.FALLING):
             self._shadow(p, w, lift)
 
-        p.scale(1 + v.squash, 1 - v.squash)
+        p.scale((1 + v.squash) * v.condition_scale(0.39, 0.2), 1 - v.squash)
         opacity = self._pose(p, v, h, lift)
         p.setOpacity(p.opacity() * opacity)
         p.scale(v.facing, 1)

@@ -23,7 +23,10 @@ class Body:
     friction: float = GROUND_FRICTION
 
     def floor(self, area: QRect) -> float:
-        return area.bottom() + 1 - self.h
+        return max(area.top(), area.bottom() + 1 - self.h)
+
+    def clamp_x(self, area: QRect, x: float) -> float:
+        return max(area.left(), min(area.right() + 1 - self.w, x))
 
     def on_ground(self, area: QRect) -> bool:
         return self.y >= self.floor(area) - 0.5
@@ -37,7 +40,7 @@ class Body:
         self.x += self.vx * dt
         self.y += self.vy * dt
 
-        left, right = area.left(), area.right() + 1 - self.w
+        left, right = area.left(), max(area.left(), area.right() + 1 - self.w)
         if self.x < left:
             self.x, self.vx = left, -self.vx * self.bounce
         elif self.x > right:

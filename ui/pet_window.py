@@ -39,7 +39,7 @@ def _ordinal(n: int) -> str:
 class PetWindow(QWidget):
     def __init__(self, app: PetApp, pet: Pet, name: str, size: str, needs: Needs,
                  mode: Mode = Mode.WANDER, x: float | None = None, love: float = 0.0, hat: str = "none",
-                 adopted: datetime.date | None = None, celebrated: list[str] | None = None):
+                 adopted: datetime.date | None = None, celebrated: list[str] | None = None, hidden: bool = False):
         super().__init__(
             None,
             Qt.FramelessWindowHint
@@ -52,6 +52,7 @@ class PetWindow(QWidget):
         self.setMouseTracking(True)  # hover events, for stroking
 
         self.app = app
+        self.hidden = hidden
         self.pet_name = name
         self.size_name = size
         self.needs = needs
@@ -92,6 +93,8 @@ class PetWindow(QWidget):
         mode = self.brain.mode if self.brain else Mode.WANDER
         self.body.x += (self.body.w - pet.width) / 2
         self.pet = pet
+        if not pet.leaves_droppings:
+            self.needs.digestion.clear()
         pet.hat = getattr(self, "hat", "none")
         self.brain = Brain(pet, self.needs)
         self.brain.mode = mode
@@ -103,6 +106,8 @@ class PetWindow(QWidget):
         self.app.pet_changed(self)
 
     def show_all(self):
+        if self.hidden or self.app.pets_hidden:
+            return
         self.show()
         self.effects.show()
         if self.food:
@@ -169,7 +174,11 @@ class PetWindow(QWidget):
         self.body.vx = self.body.vy = 0
         self.brain.release()
         self._sync_position()
-        if not self.isVisible():
+        if self.hidden:
+            self.app.set_pet_hidden(self, False)
+        elif self.app.pets_hidden:
+            self.app.show_all()
+        else:
             self.show_all()
 
     def remind(self, text: str):
@@ -304,6 +313,7 @@ class PetWindow(QWidget):
         for event in self.brain.pop_events():  # before food, so a finished bowl is gone
             self._on_event(event)
         self._tend_food(dt, area)
+        self._tend_digestion(area)
         self._tend_ball(area)
         self._tend_laser(area)
         self._tend_arcade(dt, area)
@@ -329,17 +339,28 @@ class PetWindow(QWidget):
             return
         food.step(dt, area)
         if self.brain.state == State.EAT:
+            self.brain.facing = 1 if food.center_x >= self.body.x + self.body.w / 2 else -1
             food.set_bites(min(3, int(self.brain.state_time / 0.9)))
-        elif food.landed and self.brain.grounded and not self.brain.heading_to(State.EAT):
+        elif (food.landed and self.brain.grounded and self.body.on_ground(area)
+              and self.brain.state != State.POOP and not self.brain.heading_to(State.EAT)):
             # stand beside the bowl, facing it, mouth over it
             side = 1 if food.center_x >= self.body.x + self.body.w / 2 else -1
             target = food.center_x - self.body.w / 2 - side * self.body.w * 0.3
             self.brain.walk_to(target, State.EAT, 3.0, self.body, area)
-            self.brain.facing = side
+
+    def _tend_digestion(self, area):
+        if (self.pet.leaves_droppings and self.food is None and self.brain.goal is None
+                and self.brain.state in (State.IDLE, State.WALK, State.SIT, State.HAPPY)
+                and self.body.on_ground(area) and self.needs.finish_digestion()):
+            self.brain.set_state(State.POOP, 0.75)
+            self.brain.squash = 0.28
+            self.app.add_droppings(self)
+            self.say("pooped")
+            self.app.sounds.play("pop", 0.35)
 
     def _tend_laser(self, area):
         laser = self.app.laser
-        if (laser is None or self.brain.doing("laser") or self.brain.mode == Mode.STAY
+        if (laser is None or self.food or self.brain.doing("laser") or self.brain.mode == Mode.STAY
                 or self.brain.state not in (State.IDLE, State.SIT, State.WALK, State.HAPPY)):
             return
         if self.brain.start_special("laser", self.body, area, target=lambda: laser.x,
@@ -397,17 +418,16 @@ class PetWindow(QWidget):
 
     def _on_event(self, event: str):
         sounds = self.app.sounds
-        if event == "ate":
+        if event == "ate" and self.food:
             sounds.play("munch")
-            self.needs.fed()
+            self.needs.fed(self.pet.leaves_droppings)
             self.effects.cheer_up()
             self.add_love("fed")
             self.app.record("meals")
             self.effects.heart(2)
             self.say("fed")
-            if self.food:
-                self.food.close()
-                self.food = None
+            self.food.close()
+            self.food = None
         elif event in ("woke", "ouch", "dizzy", "wheee"):
             self.say(event)
         elif event == "bonk":
@@ -446,6 +466,11 @@ class PetWindow(QWidget):
             sounds.play("whoosh")
             self.effects.music(2, "✦★")
             self.app.record("rockets")
+        elif event == "flight":
+            sounds.play("whoosh", 0.6)
+            self.app.record("flights")
+        elif event == "stomp":
+            sounds.play("bonk", 0.55)
 
     def _chatter(self, dt: float):
         self.chat_in -= dt
@@ -488,6 +513,7 @@ class PetWindow(QWidget):
             special=self.brain.special.pose if self.brain.special else "",
             special_value=self.brain.special.value if self.brain.special else 0.0,
             mood=self.mood(),
+            body_condition=self.needs.body_condition,
         )
 
     def paintEvent(self, _):

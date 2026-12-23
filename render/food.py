@@ -112,6 +112,30 @@ def _berries(p: QPainter, w: float, h: float):
     rig.fill_part(p, leaf, QColor(110, 190, 90))
 
 
+def _seeds(p: QPainter, w: float, h: float):
+    for x, y, angle, color in ((-0.18, -0.10, -38, "#e8b973"), (0.09, -0.17, 26, "#ad8057"),
+                               (0.24, -0.10, 52, "#f2cb82"), (-0.08, -0.29, -12, "#d5a361")):
+        p.save()
+        p.translate(x * w, y * h)
+        p.rotate(angle)
+        rig.fill_part(p, rig.ellipse_path(QPointF(), w * 0.055, h * 0.095), QColor(color))
+        p.restore()
+
+
+def _shrimp(p: QPainter, w: float, h: float):
+    body = QPainterPath(QPointF(w * 0.19, -h * 0.12))
+    body.cubicTo(w * 0.12, -h * 0.5, -w * 0.36, -h * 0.44, -w * 0.27, -h * 0.13)
+    body.quadTo(-w * 0.23, h * 0.03, -w * 0.05, -h * 0.1)
+    body.quadTo(-w * 0.2, -h * 0.28, 0, -h * 0.25)
+    body.quadTo(w * 0.1, -h * 0.24, w * 0.19, -h * 0.12)
+    rig.fill_part(p, body, QColor("#f59486"))
+    tail = QPainterPath(QPointF(w * 0.16, -h * 0.14))
+    tail.lineTo(w * 0.36, -h * 0.30)
+    tail.quadTo(w * 0.39, -h * 0.12, w * 0.28, -h * 0.06)
+    tail.closeSubpath()
+    rig.fill_part(p, tail, QColor("#e76a65"))
+
+
 def _battery(p: QPainter, w: float, h: float):
     p.save()
     p.rotate(-12)
@@ -138,4 +162,6 @@ DRAWERS = {
     "bamboo": _bamboo,
     "eucalyptus": _leaves,
     "hay": _grass,
+    "seeds": _seeds,
+    "shrimp": _shrimp,
 }

@@ -53,7 +53,8 @@ class PetPreview(QWidget):
         k = min(1.0, dist / 120)
         happy = time.monotonic() < self.happy_until
         view = PetView(State.HAPPY if happy else State.SIT, time.monotonic() - self.start, 1, 1, 0,
-                       (dx / dist * k, dy / dist * k), 0, brain.blinking, mood=self.win.mood())
+                       (dx / dist * k, dy / dist * k), 0, brain.blinking, mood=self.win.mood(),
+                       body_condition=self.win.needs.body_condition)
         p = QPainter(self)
         scale = PREVIEW / max(pet.width, pet.height)
         p.scale(scale, scale)
@@ -75,8 +76,12 @@ class PetCard(QFrame):
         self.name.editingFinished.connect(self._rename)
         self.level = QLabel()
         self.level.setObjectName("name")
+        self.visibility = QPushButton()
+        self.visibility.clicked.connect(lambda: app.set_pet_hidden(win, not win.hidden))
         self.love = QProgressBar()
         self.days = QLabel()
+        self.body_condition = QLabel()
+        self.body_condition.setToolTip("Regular meals restore a skinny pet. Repeated extra meals make it rounder.")
 
         self.species = QComboBox()
         for cls in app.registry.values():
@@ -111,6 +116,7 @@ class PetCard(QFrame):
         top = QHBoxLayout()
         top.addWidget(self.name, 1)
         top.addWidget(self.level)
+        top.addWidget(self.visibility)
         grid = QGridLayout()
         for col, (label, widget) in enumerate((("Animal", self.species), ("Look", self.variant),
                                                ("Size", self.size), ("Hat", self.hat))):
@@ -119,6 +125,7 @@ class PetCard(QFrame):
         stats = QHBoxLayout()
         for bar in self.bars.values():
             stats.addWidget(bar)
+        stats.addWidget(self.body_condition)
         row = QHBoxLayout()
         for button in buttons:
             row.addWidget(button)
@@ -160,12 +167,14 @@ class PetCard(QFrame):
         win = self.win
         level, into, needed = progress.progress(win.love)
         self.level.setText(f"Lv {level}")
+        self.visibility.setText("Show pet" if win.hidden else "Hide pet")
         self.love.setRange(0, round(needed * 10))
         self.love.setValue(round(into * 10))
         self.love.setFormat(f"♥ {into:.0f} / {needed:.0f} love to level {level + 1}")
         for key, bar in self.bars.items():
             bar.setValue(round(getattr(win.needs, key)))
         self.feed.setEnabled(win.food is None)
+        self.body_condition.setText(win.needs.body_label)
         self.days.setText(self._days_text())
         self.remove.setVisible(len(self.app.windows) > 1)
         if level != self.shown_level:
@@ -260,8 +269,12 @@ class PetHouse(QWidget):
         self.minutes.valueChanged.connect(lambda m: app.set_breaks(self.breaks.isChecked(), m))
         self.launcher = QPushButton("Add to app menu")
         self.launcher.clicked.connect(lambda: (system.install_launcher(app.windows[0].pet), self.refresh()))
-        hide = QPushButton("Hide / show pets")
-        hide.clicked.connect(app.toggle_hidden)
+        self.desktop_visibility = QPushButton()
+        self.desktop_visibility.clicked.connect(app.toggle_hidden)
+        self.feed_all = QPushButton("Feed everyone")
+        self.feed_all.clicked.connect(app.feed_all)
+        self.clean = QPushButton("Clean up")
+        self.clean.clicked.connect(app.clean_all)
         quit_button = QPushButton("Quit")
         quit_button.clicked.connect(app.quit)
         settings = QHBoxLayout()
@@ -271,7 +284,9 @@ class PetHouse(QWidget):
         actions = QHBoxLayout()
         actions.addWidget(self.launcher)
         actions.addStretch(1)
-        actions.addWidget(hide)
+        actions.addWidget(self.feed_all)
+        actions.addWidget(self.clean)
+        actions.addWidget(self.desktop_visibility)
         actions.addWidget(quit_button)
 
         layout = QVBoxLayout(self)
@@ -287,6 +302,8 @@ class PetHouse(QWidget):
     def rebuild(self):
         """Pets were added or removed: one card each."""
         for card in self.cards:
+            self.list.removeWidget(card)
+            card.hide()
             card.deleteLater()
         self.cards = [PetCard(win, self.app) for win in self.app.windows]
         for i, card in enumerate(self.cards):
@@ -311,10 +328,15 @@ class PetHouse(QWidget):
         self.minutes.setValue(app.break_minutes)
         self.minutes.blockSignals(False)
         self.add_button.setEnabled(len(app.windows) < app.max_pets)
+        self.feed_all.setEnabled(any(win.food is None for win in app.windows))
+        count = len(app.droppings)
+        self.clean.setText(f"Clean up ({count})" if count else "Clean up")
+        self.clean.setEnabled(count > 0)
         self.laser.setChecked(app.laser is not None)
         self.arcade.setChecked(app.arcade is not None)
         self.group.setVisible(len(app.windows) > 1)
         self.launcher.setVisible(not system.launcher_installed())
+        self.desktop_visibility.setText("Show desktop pets" if app.pets_hidden else "Hide desktop pets")
         if app.windows:
             self.setWindowIcon(pet_icon(app.windows[0].pet))
 

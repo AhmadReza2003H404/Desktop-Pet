@@ -37,6 +37,8 @@ ACHIEVEMENTS = [
     Achievement("weather", "Weather wizard", "Change the weather", "weather", 1, "🌦"),
     Achievement("liftoff", "Liftoff", "Watch a robot rocket-jump", "rockets", 1, "🚀"),
     Achievement("yeet", "Yeet", "Throw a pet really hard", "throws", 1, "🫳"),
+    Achievement("tidy", "Clean sweep", "Clean up 10 piles", "cleanups", 10, "🧹"),
+    Achievement("wings", "First flight", "Watch a bird or dragon take flight", "flights", 1, "🪽"),
 ]
 BY_ID = {a.id: a for a in ACHIEVEMENTS}
 

@@ -5,7 +5,7 @@ import random
 import time
 from itertools import combinations
 
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject, QPoint, QTimer
 from PySide6.QtGui import QActionGroup, QGuiApplication
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
@@ -17,6 +17,7 @@ from core.pet import Pet, State
 from ui import system
 from ui.arcade import DotDash
 from ui.ball import Ball
+from ui.droppings import Droppings
 from ui.laser import Laser
 from ui.menu import SIZES
 from ui.pet_window import PetWindow
@@ -26,6 +27,7 @@ from ui.weather import KINDS as WEATHER, Weather, resolve as resolve_weather
 
 AUTOSAVE_MS = 30_000
 MAX_PETS = 10
+MAX_DROPPINGS = 24
 GREET_DISTANCE = 150  # px between two pets' centres
 GREET_COOLDOWN = 25.0
 CHASE_CHANCE = 0.02   # per second, when two pets are up for it
@@ -45,6 +47,8 @@ class PetApp(QObject):
         super().__init__()
         self.registry = registry
         self.windows: list[PetWindow] = []
+        self.pets_hidden = False
+        self.droppings: list[Droppings] = []
         self.ball: Ball | None = None
         self.panel = None  # Pet House window, made on first open
         self.laser: Laser | None = None
@@ -69,12 +73,15 @@ class PetApp(QObject):
         away = time.time() - state.get("saved_at", time.time())
         if species:  # command line wins, but keep the old pet's name and needs
             first = records[0] if records else {}
-            if first.get("species") != species:
-                first = {k: v for k, v in first.items() if k in ("needs", "size", "mode", "x")}
+            if first.get("species") == species:
+                variant = variant or first.get("variant")
+            else:
+                first = {k: v for k, v in first.items() if k in ("name", "needs", "size", "mode", "x", "hidden")}
             records = [{**first, "species": species, "variant": variant}] + records[1:]
-        for record in records or [{"species": "cat"}]:
+        for record in (records or [{"species": "cat"}])[:MAX_PETS]:
             self.windows.append(self._spawn(record, away))
 
+        self._restore_droppings(state.get("droppings"))
         for win in self.windows:
             win.show_all()
         self._count_family()
@@ -94,6 +101,8 @@ class PetApp(QObject):
         self.ball_timer.timeout.connect(self._step_ball)
         self.last_ball_tick = time.monotonic()
         QApplication.instance().aboutToQuit.connect(self.save)
+        if self.tray is None and all(win.hidden for win in self.windows):
+            self.open_panel()
 
     # --- pets ----------------------------------------------------------------
 
@@ -112,7 +121,7 @@ class PetApp(QObject):
         except (KeyError, TypeError, ValueError):
             adopted = None
         return PetWindow(self, pet, name, size, needs, mode, record.get("x"), love, record.get("hat", "none"),
-                         adopted, record.get("celebrated"))
+                         adopted, record.get("celebrated"), hidden=record.get("hidden") is True)
 
     def _fresh_name(self, cls: type[Pet]) -> str:
         taken = {w.pet_name for w in self.windows}
@@ -142,6 +151,25 @@ class PetApp(QObject):
         self.save()
         if self.panel:
             self.panel.rebuild()
+        if self.tray is None and all(pet.hidden for pet in self.windows):
+            self.open_panel()
+
+    def set_pet_hidden(self, win: PetWindow, hidden: bool):
+        if win.hidden == hidden:
+            return
+        win.hidden = hidden
+        if hidden:
+            win.hide_all()
+            if (self.tray is None and not any(pet.isVisible() for pet in self.windows)
+                    and (self.panel is None or not self.panel.isVisible())):
+                self.open_panel()
+        elif self.pets_hidden:
+            self.show_all()
+        else:
+            win.show_all()
+        if self.panel:
+            self.panel.refresh()
+        self.save()
 
     def pet_changed(self, win: PetWindow):
         if self.tray and self.windows and win is self.windows[0]:
@@ -159,18 +187,71 @@ class PetApp(QObject):
         self.panel.activateWindow()
 
     def show_all(self):
+        self.pets_hidden = False
+        for pile in self.droppings:
+            pile.show()
         for win in self.windows:
             win.show_all()
         if self.ball:
             self.ball.show()
+        if all(win.hidden for win in self.windows):
+            self.open_panel()
 
     def toggle_hidden(self):
-        if not any(w.isVisible() for w in self.windows):
+        if self.pets_hidden:
             return self.show_all()
+        self.pets_hidden = True
         for win in self.windows:
             win.hide_all()
+        for pile in self.droppings:
+            pile.hide()
         if self.ball:
             self.ball.hide()
+
+    def feed_all(self):
+        for win in self.windows:
+            win.feed()
+
+    def add_droppings(self, win: PetWindow):
+        area = win._area()
+        centre = win.body.x + win.body.w / 2
+        distance = win.body.w * 0.41 + Droppings.WIDTH / 2
+        x = round(centre - win.brain.facing * distance)
+        if x - Droppings.WIDTH / 2 < area.left() or x + Droppings.WIDTH / 2 > area.right():
+            x = round(centre + win.brain.facing * distance)
+        if len(self.droppings) >= MAX_DROPPINGS:
+            self.droppings.pop(0).close()
+        pile = Droppings(x, area, self.clean_dropping)
+        self.droppings.append(pile)
+        pile.show()
+
+    def _restore_droppings(self, positions):
+        if not isinstance(positions, list):
+            return
+        for point in positions[-MAX_DROPPINGS:]:
+            if (not isinstance(point, list) or len(point) != 2
+                    or not all(type(value) is int and abs(value) < 100_000 for value in point)):
+                continue
+            x, y = point
+            screen = QGuiApplication.screenAt(QPoint(x, y)) or QGuiApplication.primaryScreen()
+            pile = Droppings(x, screen.availableGeometry(), self.clean_dropping)
+            self.droppings.append(pile)
+            pile.show()
+
+    def clean_dropping(self, pile: Droppings):
+        if pile in self.droppings:
+            self.droppings.remove(pile)
+            pile.close()
+            self.record("cleanups")
+            self.save()
+
+    def clean_all(self):
+        piles, self.droppings = self.droppings, []
+        if piles:
+            for pile in piles:
+                pile.close()
+            self.record("cleanups", len(piles))
+            self.save()
 
     # --- pets together -------------------------------------------------------
 
@@ -186,7 +267,7 @@ class PetApp(QObject):
             self._check_occasions()
         free = [w for w in self.windows
                 if w.isVisible() and w.brain.mode == Mode.WANDER and w.brain.goal is None
-                and w.brain.state in (State.IDLE, State.SIT, State.WALK)]
+                and w.food is None and w.brain.state in (State.IDLE, State.SIT, State.WALK)]
         if len(free) < 2:
             return
         now = time.monotonic()
@@ -219,7 +300,7 @@ class PetApp(QObject):
             if self.away_since is None:
                 self.away_since = time.time() - idle
             for win in self.windows:  # every check, so a pet that was mid-air also tucks in
-                if win.brain.state != State.SLEEP and win.brain.grounded:
+                if win.food is None and win.brain.state not in (State.SLEEP, State.POOP) and win.brain.grounded:
                     win.command(State.SLEEP)
         elif self.away_since is not None and idle < 5:
             gone = time.time() - self.away_since
@@ -416,6 +497,11 @@ class PetApp(QObject):
 
     def fill_app_menu(self, menu: QMenu):
         menu.addAction("🏠 Open Pet House…", self.open_panel)
+        if len(self.windows) > 1:
+            feed = menu.addAction("Feed everyone", self.feed_all)
+            feed.setEnabled(any(w.food is None for w in self.windows))
+        clean = menu.addAction("🧹 Clean up all droppings", self.clean_all)
+        clean.setEnabled(bool(self.droppings))
         laser = menu.addAction("🔴 Laser pointer", self.toggle_laser)
         laser.setCheckable(True)
         laser.setChecked(self.laser is not None)
@@ -468,12 +554,15 @@ class PetApp(QObject):
             "settings": {"sounds": self.sounds.enabled, "breaks": self.breaks_on,
                          "break_minutes": self.break_minutes, "weather": self.weather_kind},
             "achievements": self.achievements.to_dict(),
+            "droppings": [[pile.x() + Droppings.WIDTH // 2, pile.geometry().center().y()]
+                          for pile in self.droppings],
             "pets": [{
                 "species": w.pet.species,
                 "variant": w.pet.variant,
                 "name": w.pet_name,
                 "size": w.size_name,
                 "mode": w.brain.mode.name,
+                "hidden": w.hidden,
                 "needs": w.needs.to_dict(),
                 "love": round(w.love, 1),
                 "hat": w.hat,
@@ -489,6 +578,8 @@ class PetApp(QObject):
         self.save()
         for win in self.windows:
             win.close_all()
+        for pile in self.droppings:
+            pile.hide()
         if self.ball:
             self.ball.close()
         if self.panel:

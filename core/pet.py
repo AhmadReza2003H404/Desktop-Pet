@@ -14,6 +14,7 @@ class State(Enum):
     SLEEP = auto()
     HAPPY = auto()    # being petted
     EAT = auto()
+    POOP = auto()
     SPECIAL = auto()  # a trick: zoomies, rolling, pouncing... see core/specials.py
     DRAGGED = auto()
     FALLING = auto()
@@ -34,6 +35,11 @@ class PetView:
     special: str = ""     # during State.SPECIAL: the pose the trick wants ("roll", "slide"...)
     special_value: float = 0.0  # pose parameter, e.g. the roll angle in degrees
     mood: str = ""        # "", "hungry", "sad" or "tired": changes the face a little
+    body_condition: float = 0.0
+
+    def condition_scale(self, lean: float, rounder: float) -> float:
+        """Scale a body dimension without using the same change at both extremes."""
+        return 1 + self.body_condition * (lean if self.body_condition < 0 else rounder)
 
 
 class Pet(ABC):
@@ -47,6 +53,7 @@ class Pet(ABC):
     height: int = 120
     walk_speed: float = 70.0  # px per second
     favorite_food: str = "fish"  # a kind render/food.py knows how to draw
+    leaves_droppings: bool = True
     default_names: list[str] = ["Buddy"]
     voice: str = ""       # a sound name from ui/sound.py, played when it talks
     specials: list[str] = []  # tricks from core/specials.py this animal does on its own
@@ -66,6 +73,7 @@ class Pet(ABC):
         "pet": ["hehe", "♥", "more pls"],
         "hungry": ["feed me...", "*stomach rumbles*"],
         "fed": ["yum!", "nom nom"],
+        "pooped": ["oops!", "excuse me!", "…better now."],
         "thrown": ["WHEEE", "AAAAA"],
         "ouch": ["ow.", "my dignity"],
         "woke": ["huh?!", "five more minutes"],

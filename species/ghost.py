@@ -49,6 +49,7 @@ HEMS = [
 
 
 class Ghost(PixelPet):
+    leaves_droppings = False
     species = "ghost"
     name = "Pixel Ghost"
     palettes = PALETTES

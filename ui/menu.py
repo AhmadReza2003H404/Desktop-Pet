@@ -22,7 +22,7 @@ MODES = (("Random walk", Mode.WANDER), ("Stay here", Mode.STAY), ("Follow my mou
 
 def stats_line(win: PetWindow) -> str:
     n = win.needs
-    return f"🍖 {n.fullness:.0f}%   ⚡ {n.energy:.0f}%   ❤ {n.happiness:.0f}%"
+    return f"🍖 {n.fullness:.0f}%   ⚡ {n.energy:.0f}%   ❤ {n.happiness:.0f}%   ·   {n.body_label}"
 
 
 def fill_menu(menu: QMenu, win: PetWindow, app: PetApp):
@@ -45,6 +45,10 @@ def fill_menu(menu: QMenu, win: PetWindow, app: PetApp):
             tricks.addAction(TRICKS[name], lambda n=name: win.do_trick(n))
     menu.addAction("Come here!", win.come_here)
     menu.addAction("📸 Take a photo", win.take_photo)
+    if win.hidden:
+        menu.addAction("Show this pet", lambda: app.set_pet_hidden(win, False))
+    else:
+        menu.addAction("Hide this pet", lambda: app.set_pet_hidden(win, True))
     menu.addSeparator()
 
     menu.addAction("Sit here", lambda: win.command(State.SIT))

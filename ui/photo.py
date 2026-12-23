@@ -59,7 +59,8 @@ def portrait(windows: list[PetWindow]) -> QImage:
         p.translate(FRAME + i * SLOT + (SLOT - pet.width * scale) / 2, inner.bottom() - 18 - pet.height * scale)
         p.scale(scale, scale)
         facing = 1 if i < n / 2 or n == 1 else -1  # the group faces the middle
-        pet.draw(p, PetView(State.SIT, 0.3, 0, facing, 0, (0.15 * facing, 0.25), 0, False, mood=win.mood()))
+        pet.draw(p, PetView(State.SIT, 0.3, 0, facing, 0, (0.15 * facing, 0.25), 0, False,
+                            mood=win.mood(), body_condition=win.needs.body_condition))
         p.restore()
 
     p.setPen(QPen(rig.OUTLINE))

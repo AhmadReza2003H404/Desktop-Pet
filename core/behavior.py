@@ -11,7 +11,7 @@ from core.pet import Pet, State
 from core.physics import Body
 from core.specials import SPECIALS, TRICKS, Special
 
-RESTING = (State.IDLE, State.SIT, State.SLEEP, State.HAPPY, State.EAT)
+RESTING = (State.IDLE, State.SIT, State.SLEEP, State.HAPPY, State.EAT, State.POOP)
 GROUNDED = RESTING + (State.WALK, State.SPECIAL)
 FOREVER = 1e9      # "until woken"
 HARD_LANDING = 1500.0
@@ -118,7 +118,7 @@ class Brain:
 
     def petted(self):
         """A click. Wakes it up if it was asleep."""
-        if not self.grounded or self.state == State.EAT:
+        if not self.grounded or self.state in (State.EAT, State.POOP):
             return
         self._wake()
         self.goal = None
@@ -126,7 +126,7 @@ class Brain:
 
     def stroked(self) -> bool:
         """Mouse rubbing over it. Sleepers stay asleep. Returns True if it reacted."""
-        if self.state in (State.SLEEP, State.EAT) or not self.grounded:
+        if self.state in (State.SLEEP, State.EAT, State.POOP) or not self.grounded:
             return False
         self.goal = None
         self._set(State.HAPPY, max(self.timer, 1.8) if self.state == State.HAPPY else 1.8)
@@ -200,19 +200,22 @@ class Brain:
         self.timer -= dt
 
         if self.mode == Mode.FOLLOW and self.goal is None and self.state in (State.IDLE, State.WALK, State.SIT):
-            self._follow(body, cursor_x)
+            self._follow(body, cursor_x, area)
 
         if self.state == State.WALK:
-            self._walk(dt, body)
+            self._walk(dt, body, area)
         elif self.state == State.SLEEP and self.timer <= 0 and self.needs.energy < 60:
             self.timer = 5.0  # still sleepy, keep snoozing
         elif self.state in RESTING and self.timer <= 0:
             if self.state == State.EAT:
                 self.events.append("ate")
+                self._rest(State.IDLE)
+                return
             self._wake()
             self._choose_next(body, area)
 
-    def _walk(self, dt: float, body: Body):
+    def _walk(self, dt: float, body: Body, area: QRect):
+        self.target_x = body.clamp_x(area, self.target_x)
         dx = self.target_x - body.x
         step = self.pet.walk_speed * self.speed_mult * dt
         if abs(dx) <= step:
@@ -232,10 +235,16 @@ class Brain:
             body.x += step * self.facing
             self.walk_phase += dt * 10 * self.speed_mult
 
-    def _follow(self, body: Body, cursor_x: float):
+    def _follow(self, body: Body, cursor_x: float, area: QRect):
         dx = cursor_x - (body.x + body.w / 2)
         if abs(dx) > FOLLOW_GAP + (40 if self.state != State.WALK else 0):  # hysteresis
-            self.target_x = cursor_x - body.w / 2 - (FOLLOW_GAP * 0.6 if dx > 0 else -FOLLOW_GAP * 0.6)
+            target = cursor_x - body.w / 2 - (FOLLOW_GAP * 0.6 if dx > 0 else -FOLLOW_GAP * 0.6)
+            self.target_x = body.clamp_x(area, target)
+            if abs(self.target_x - body.x) < 1:
+                body.x = self.target_x
+                if self.state == State.WALK:
+                    self._rest(State.IDLE)
+                return
             self.speed_mult = 2.4 if abs(dx) > RUN_DISTANCE else 1.3
             if self.state != State.WALK:
                 self._set(State.WALK, 30.0)
